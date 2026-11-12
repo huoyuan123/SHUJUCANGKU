@@ -1,0 +1,65 @@
+[
+  {
+    "weekday_num": 1,
+    "weekday_name": "周一",
+    "pv_cnt": 1470008,
+    "buy_cnt": 14518,
+    "uv": 9281,
+    "buyer_uv": 4407,
+    "conversion_rate": 0.4748
+  },
+  {
+    "weekday_num": 2,
+    "weekday_name": "周二",
+    "pv_cnt": 1824959,
+    "buy_cnt": 18035,
+    "uv": 9428,
+    "buyer_uv": 4940,
+    "conversion_rate": 0.524
+  },
+  {
+    "weekday_num": 3,
+    "weekday_name": "周三",
+    "pv_cnt": 1827406,
+    "buy_cnt": 17975,
+    "uv": 9465,
+    "buyer_uv": 4989,
+    "conversion_rate": 0.5271
+  },
+  {
+    "weekday_num": 4,
+    "weekday_name": "周四",
+    "pv_cnt": 1874214,
+    "buy_cnt": 17635,
+    "uv": 9474,
+    "buyer_uv": 4942,
+    "conversion_rate": 0.5216
+  },
+  {
+    "weekday_num": 5,
+    "weekday_name": "周五",
+    "pv_cnt": 1618868,
+    "buy_cnt": 24809,
+    "uv": 9312,
+    "buyer_uv": 5550,
+    "conversion_rate": 0.596
+  },
+  {
+    "weekday_num": 6,
+    "weekday_name": "周六",
+    "pv_cnt": 1437153,
+    "buy_cnt": 13531,
+    "uv": 9194,
+    "buyer_uv": 4191,
+    "conversion_rate": 0.4558
+  },
+  {
+    "weekday_num": 7,
+    "weekday_name": "周日",
+    "pv_cnt": 1497973,
+    "buy_cnt": 13702,
+    "uv": 9193,
+    "buyer_uv": 4238,
+    "conversion_rate": 0.461
+  }
+]

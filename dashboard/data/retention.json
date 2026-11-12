@@ -1,0 +1,182 @@
+[
+  {
+    "dt": "2014-11-18",
+    "active_uv": 6343,
+    "next_day_active_uv": 5137,
+    "retention_rate": 0.8099
+  },
+  {
+    "dt": "2014-11-19",
+    "active_uv": 6420,
+    "next_day_active_uv": 5122,
+    "retention_rate": 0.7978
+  },
+  {
+    "dt": "2014-11-20",
+    "active_uv": 6333,
+    "next_day_active_uv": 5032,
+    "retention_rate": 0.7946
+  },
+  {
+    "dt": "2014-11-21",
+    "active_uv": 6276,
+    "next_day_active_uv": 4898,
+    "retention_rate": 0.7804
+  },
+  {
+    "dt": "2014-11-22",
+    "active_uv": 6187,
+    "next_day_active_uv": 4946,
+    "retention_rate": 0.7994
+  },
+  {
+    "dt": "2014-11-23",
+    "active_uv": 6373,
+    "next_day_active_uv": 5103,
+    "retention_rate": 0.8007
+  },
+  {
+    "dt": "2014-11-24",
+    "active_uv": 6513,
+    "next_day_active_uv": 5131,
+    "retention_rate": 0.7878
+  },
+  {
+    "dt": "2014-11-25",
+    "active_uv": 6351,
+    "next_day_active_uv": 5058,
+    "retention_rate": 0.7964
+  },
+  {
+    "dt": "2014-11-26",
+    "active_uv": 6357,
+    "next_day_active_uv": 5025,
+    "retention_rate": 0.7905
+  },
+  {
+    "dt": "2014-11-27",
+    "active_uv": 6359,
+    "next_day_active_uv": 4903,
+    "retention_rate": 0.771
+  },
+  {
+    "dt": "2014-11-28",
+    "active_uv": 6189,
+    "next_day_active_uv": 4825,
+    "retention_rate": 0.7796
+  },
+  {
+    "dt": "2014-11-29",
+    "active_uv": 6224,
+    "next_day_active_uv": 4946,
+    "retention_rate": 0.7947
+  },
+  {
+    "dt": "2014-11-30",
+    "active_uv": 6379,
+    "next_day_active_uv": 5068,
+    "retention_rate": 0.7945
+  },
+  {
+    "dt": "2014-12-01",
+    "active_uv": 6544,
+    "next_day_active_uv": 5247,
+    "retention_rate": 0.8018
+  },
+  {
+    "dt": "2014-12-02",
+    "active_uv": 6550,
+    "next_day_active_uv": 5278,
+    "retention_rate": 0.8058
+  },
+  {
+    "dt": "2014-12-03",
+    "active_uv": 6585,
+    "next_day_active_uv": 5237,
+    "retention_rate": 0.7953
+  },
+  {
+    "dt": "2014-12-04",
+    "active_uv": 6531,
+    "next_day_active_uv": 5071,
+    "retention_rate": 0.7765
+  },
+  {
+    "dt": "2014-12-05",
+    "active_uv": 6367,
+    "next_day_active_uv": 5014,
+    "retention_rate": 0.7875
+  },
+  {
+    "dt": "2014-12-06",
+    "active_uv": 6440,
+    "next_day_active_uv": 5059,
+    "retention_rate": 0.7856
+  },
+  {
+    "dt": "2014-12-07",
+    "active_uv": 6422,
+    "next_day_active_uv": 5091,
+    "retention_rate": 0.7927
+  },
+  {
+    "dt": "2014-12-08",
+    "active_uv": 6564,
+    "next_day_active_uv": 5241,
+    "retention_rate": 0.7984
+  },
+  {
+    "dt": "2014-12-09",
+    "active_uv": 6566,
+    "next_day_active_uv": 5279,
+    "retention_rate": 0.804
+  },
+  {
+    "dt": "2014-12-10",
+    "active_uv": 6652,
+    "next_day_active_uv": 5454,
+    "retention_rate": 0.8199
+  },
+  {
+    "dt": "2014-12-11",
+    "active_uv": 6894,
+    "next_day_active_uv": 6134,
+    "retention_rate": 0.8898
+  },
+  {
+    "dt": "2014-12-12",
+    "active_uv": 7720,
+    "next_day_active_uv": 5990,
+    "retention_rate": 0.7759
+  },
+  {
+    "dt": "2014-12-13",
+    "active_uv": 6776,
+    "next_day_active_uv": 5354,
+    "retention_rate": 0.7901
+  },
+  {
+    "dt": "2014-12-14",
+    "active_uv": 6668,
+    "next_day_active_uv": 5395,
+    "retention_rate": 0.8091
+  },
+  {
+    "dt": "2014-12-15",
+    "active_uv": 6787,
+    "next_day_active_uv": 5453,
+    "retention_rate": 0.8034
+  },
+  {
+    "dt": "2014-12-16",
+    "active_uv": 6729,
+    "next_day_active_uv": 5350,
+    "retention_rate": 0.7951
+  },
+  {
+    "dt": "2014-12-17",
+    "active_uv": 6643,
+    "next_day_active_uv": 5265,
+    "retention_rate": 0.7926
+  }
+]

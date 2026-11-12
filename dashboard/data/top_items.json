@@ -1,0 +1,302 @@
+[
+  {
+    "rank_no": 1,
+    "item_id": 303205878,
+    "category_id": 13500,
+    "pv_cnt": 534,
+    "cart_cnt": 46,
+    "buy_cnt": 50,
+    "buyer_uv": 20,
+    "conversion_rate": 0.0936
+  },
+  {
+    "rank_no": 2,
+    "item_id": 14087919,
+    "category_id": 5232,
+    "pv_cnt": 740,
+    "cart_cnt": 33,
+    "buy_cnt": 35,
+    "buyer_uv": 25,
+    "conversion_rate": 0.0473
+  },
+  {
+    "rank_no": 3,
+    "item_id": 115124482,
+    "category_id": 5027,
+    "pv_cnt": 20,
+    "cart_cnt": 0,
+    "buy_cnt": 31,
+    "buyer_uv": 1,
+    "conversion_rate": 1.55
+  },
+  {
+    "rank_no": 4,
+    "item_id": 243091690,
+    "category_id": 7117,
+    "pv_cnt": 54,
+    "cart_cnt": 3,
+    "buy_cnt": 29,
+    "buyer_uv": 3,
+    "conversion_rate": 0.537
+  },
+  {
+    "rank_no": 5,
+    "item_id": 167074648,
+    "category_id": 8254,
+    "pv_cnt": 429,
+    "cart_cnt": 19,
+    "buy_cnt": 28,
+    "buyer_uv": 28,
+    "conversion_rate": 0.0653
+  },
+  {
+    "rank_no": 6,
+    "item_id": 109259240,
+    "category_id": 6977,
+    "pv_cnt": 119,
+    "cart_cnt": 14,
+    "buy_cnt": 24,
+    "buyer_uv": 2,
+    "conversion_rate": 0.2017
+  },
+  {
+    "rank_no": 7,
+    "item_id": 127914633,
+    "category_id": 10392,
+    "pv_cnt": 29,
+    "cart_cnt": 4,
+    "buy_cnt": 24,
+    "buyer_uv": 1,
+    "conversion_rate": 0.8276
+  },
+  {
+    "rank_no": 8,
+    "item_id": 374214353,
+    "category_id": 11497,
+    "pv_cnt": 320,
+    "cart_cnt": 32,
+    "buy_cnt": 23,
+    "buyer_uv": 14,
+    "conversion_rate": 0.0719
+  },
+  {
+    "rank_no": 9,
+    "item_id": 101795752,
+    "category_id": 110,
+    "pv_cnt": 49,
+    "cart_cnt": 4,
+    "buy_cnt": 23,
+    "buyer_uv": 2,
+    "conversion_rate": 0.4694
+  },
+  {
+    "rank_no": 10,
+    "item_id": 176556528,
+    "category_id": 7606,
+    "pv_cnt": 196,
+    "cart_cnt": 11,
+    "buy_cnt": 22,
+    "buyer_uv": 17,
+    "conversion_rate": 0.1122
+  },
+  {
+    "rank_no": 11,
+    "item_id": 383779671,
+    "category_id": 4276,
+    "pv_cnt": 46,
+    "cart_cnt": 0,
+    "buy_cnt": 22,
+    "buyer_uv": 1,
+    "conversion_rate": 0.4783
+  },
+  {
+    "rank_no": 12,
+    "item_id": 330469986,
+    "category_id": 12189,
+    "pv_cnt": 38,
+    "cart_cnt": 1,
+    "buy_cnt": 22,
+    "buyer_uv": 1,
+    "conversion_rate": 0.5789
+  },
+  {
+    "rank_no": 13,
+    "item_id": 17065447,
+    "category_id": 8877,
+    "pv_cnt": 21,
+    "cart_cnt": 3,
+    "buy_cnt": 22,
+    "buyer_uv": 1,
+    "conversion_rate": 1.0476
+  },
+  {
+    "rank_no": 14,
+    "item_id": 400291504,
+    "category_id": 6977,
+    "pv_cnt": 14,
+    "cart_cnt": 3,
+    "buy_cnt": 22,
+    "buyer_uv": 1,
+    "conversion_rate": 1.5714
+  },
+  {
+    "rank_no": 15,
+    "item_id": 331710542,
+    "category_id": 8796,
+    "pv_cnt": 155,
+    "cart_cnt": 0,
+    "buy_cnt": 21,
+    "buyer_uv": 19,
+    "conversion_rate": 0.1355
+  },
+  {
+    "rank_no": 16,
+    "item_id": 390181058,
+    "category_id": 8744,
+    "pv_cnt": 153,
+    "cart_cnt": 16,
+    "buy_cnt": 21,
+    "buyer_uv": 15,
+    "conversion_rate": 0.1373
+  },
+  {
+    "rank_no": 17,
+    "item_id": 188241513,
+    "category_id": 6977,
+    "pv_cnt": 22,
+    "cart_cnt": 2,
+    "buy_cnt": 21,
+    "buyer_uv": 1,
+    "conversion_rate": 0.9545
+  },
+  {
+    "rank_no": 18,
+    "item_id": 83098075,
+    "category_id": 6424,
+    "pv_cnt": 470,
+    "cart_cnt": 56,
+    "buy_cnt": 20,
+    "buyer_uv": 19,
+    "conversion_rate": 0.0426
+  },
+  {
+    "rank_no": 19,
+    "item_id": 72183675,
+    "category_id": 1723,
+    "pv_cnt": 280,
+    "cart_cnt": 31,
+    "buy_cnt": 20,
+    "buyer_uv": 17,
+    "conversion_rate": 0.0714
+  },
+  {
+    "rank_no": 20,
+    "item_id": 387911330,
+    "category_id": 6000,
+    "pv_cnt": 1053,
+    "cart_cnt": 20,
+    "buy_cnt": 19,
+    "buyer_uv": 15,
+    "conversion_rate": 0.018
+  },
+  {
+    "rank_no": 21,
+    "item_id": 305229489,
+    "category_id": 6977,
+    "pv_cnt": 14,
+    "cart_cnt": 3,
+    "buy_cnt": 19,
+    "buyer_uv": 1,
+    "conversion_rate": 1.3571
+  },
+  {
+    "rank_no": 22,
+    "item_id": 357062464,
+    "category_id": 1121,
+    "pv_cnt": 6,
+    "cart_cnt": 1,
+    "buy_cnt": 19,
+    "buyer_uv": 1,
+    "conversion_rate": 3.1667
+  },
+  {
+    "rank_no": 23,
+    "item_id": 87546522,
+    "category_id": 3709,
+    "pv_cnt": 314,
+    "cart_cnt": 19,
+    "buy_cnt": 18,
+    "buyer_uv": 15,
+    "conversion_rate": 0.0573
+  },
+  {
+    "rank_no": 24,
+    "item_id": 160115566,
+    "category_id": 8877,
+    "pv_cnt": 245,
+    "cart_cnt": 16,
+    "buy_cnt": 18,
+    "buyer_uv": 15,
+    "conversion_rate": 0.0735
+  },
+  {
+    "rank_no": 25,
+    "item_id": 318515601,
+    "category_id": 5232,
+    "pv_cnt": 161,
+    "cart_cnt": 9,
+    "buy_cnt": 18,
+    "buyer_uv": 4,
+    "conversion_rate": 0.1118
+  },
+  {
+    "rank_no": 26,
+    "item_id": 200630531,
+    "category_id": 5661,
+    "pv_cnt": 56,
+    "cart_cnt": 4,
+    "buy_cnt": 18,
+    "buyer_uv": 2,
+    "conversion_rate": 0.3214
+  },
+  {
+    "rank_no": 27,
+    "item_id": 26492860,
+    "category_id": 6977,
+    "pv_cnt": 31,
+    "cart_cnt": 6,
+    "buy_cnt": 18,
+    "buyer_uv": 3,
+    "conversion_rate": 0.5806
+  },
+  {
+    "rank_no": 28,
+    "item_id": 256794605,
+    "category_id": 9419,
+    "pv_cnt": 9,
+    "cart_cnt": 6,
+    "buy_cnt": 18,
+    "buyer_uv": 1,
+    "conversion_rate": 2.0
+  },
+  {
+    "rank_no": 29,
+    "item_id": 307792517,
+    "category_id": 8792,
+    "pv_cnt": 426,
+    "cart_cnt": 18,
+    "buy_cnt": 17,
+    "buyer_uv": 17,
+    "conversion_rate": 0.0399
+  },
+  {
+    "rank_no": 30,
+    "item_id": 288181612,
+    "category_id": 7767,
+    "pv_cnt": 209,
+    "cart_cnt": 15,
+    "buy_cnt": 17,
+    "buyer_uv": 6,
+    "conversion_rate": 0.0813
+  }
+]

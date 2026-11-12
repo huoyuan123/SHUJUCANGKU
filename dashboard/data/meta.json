@@ -1,0 +1,13 @@
+{
+  "generated_at": "2026-11-12 22:48:48",
+  "project": "淘宝用户行为离线数据仓库（ODS-DWD-DWS-ADS）",
+  "data_source": "阿里天池淘宝移动端用户行为数据集（tianchi_mobile_recommend_train_user 公开镜像，2014-11-18~2014-12-18）",
+  "date_range": [
+    "2014-11-18 00:00:00",
+    "2014-12-18 23:00:00"
+  ],
+  "rows_kept": 12256906,
+  "unique_users": 10000,
+  "unique_items": 2876947,
+  "unique_categories": 8916
+}

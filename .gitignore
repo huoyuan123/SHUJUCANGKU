@@ -1,0 +1,22 @@
+# 原始数据（体积大，首次运行按 README 自动下载）
+/data/
+
+# 运行日志与截图；仅保留质检报告
+/logs/*
+!/logs/quality_report.json
+
+# IDE / 编辑器
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 系统与临时文件
+Thumbs.db
+.DS_Store
+*.tmp

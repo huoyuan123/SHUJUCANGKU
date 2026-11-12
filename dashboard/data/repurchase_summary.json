@@ -1,0 +1,10 @@
+[
+  {
+    "buyer_uv": 8886,
+    "repurchase_uv": 8148,
+    "repurchase_rate": 0.9169,
+    "avg_buy_cnt_per_buyer": 13.53,
+    "repeat_buyers_ge3": 7475,
+    "repeat_buyers_ge3_rate": 0.8412
+  }
+]

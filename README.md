@@ -1,39 +1,150 @@
-# xmu-database
+# 淘宝用户行为离线数据仓库
 
-#### 介绍
-{**以下是 Gitee 平台说明，您可以替换此简介**
-Gitee 是 OSCHINA 推出的基于 Git 的代码托管平台（同时支持 SVN）。专为开发者提供稳定、高效、安全的云端软件开发协作平台
-无论是个人、团队、或是企业，都能够用 Gitee 实现代码托管、项目管理、协作开发。企业项目请看 [https://gitee.com/enterprises](https://gitee.com/enterprises)}
+基于阿里天池《淘宝移动端用户行为数据集》，采用 Kimball 维度建模与 ODS-DWD-DWS-ADS 四层架构，
+实现从数据获取、清洗、分层建模、ETL、质量校验到 ECharts 可视化看板的完整离线数仓闭环。
 
-#### 软件架构
-软件架构说明
+## 项目规模
 
+| 项目 | 数值 |
+| --- | --- |
+| 原始行为日志 | 12,256,906 行 |
+| 时间范围 | 2014-11-18 ~ 2014-12-18（北京时间，UTC+8） |
+| 用户 / 商品 / 类目 | 10,000 / 2,876,947 / 8,916 |
+| DWD 事实表 | 6,213,379 行（五元组去重，behavior_cnt 保留总次数） |
+| 分层 | ODS 2 表、DWD 1 事实 + 6 维度、DWS 12 表、ADS 17 表 |
+| 质量校验 | 19 项，全部通过 |
+| 核心 KPI | PV 11,550,581、UV 10,000、购买用户 8,886、复购率 91.69% |
 
-#### 安装教程
+## 目录结构
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+```
+数据仓库/
+├─ etl/                        # Python ETL 编排与装载
+│  ├─ run_all.py               # 一键执行：下载→预处理→建库→分层加载→质检→导出
+│  ├─ 00_download_data.py      # HTTP Range 分片并行下载（curl）
+│  ├─ 01_prepare_data.py       # 解压、字段/行为/时间校验、按原始六字段原样输出 CSV
+│  ├─ 10_load_ods.py           # BULK INSERT 批量装载 ODS
+│  ├─ 03_quality_check.py      # 19 项分层数据质量校验
+│  ├─ 04_export_dashboard_data.py  # 导出 JSON 与 bundle.js
+│  ├─ run_sql_file.py          # 执行单个 SQL 脚本
+│  └─ config.py                # 数据库连接与路径配置
+├─ sql/                        # 分层 DDL 与加工 SQL
+│  ├─ 00_init_database.sql     # 建库与 ods/dwd/dws/ads Schema
+│  ├─ 10_ods_ddl.sql
+│  ├─ 20_dwd_ddl.sql  / 21_dwd_load.sql  / 22_dwd_dim_load.sql
+│  ├─ 30_dws_ddl.sql  / 31_dws_load.sql
+│  └─ 40_ads_ddl.sql  / 41_ads_load.sql
+├─ dashboard/                  # ECharts 静态看板（免服务器可直接打开）
+│  ├─ index.html
+│  ├─ assets/ (app.js, style.css, echarts.min.js)
+│  └─ data/ (JSON 数据与 bundle.js)
+├─ docs/                       # 报告、PPT、生成脚本与图片
+│  ├─ 淘宝用户行为离线数据仓库_期末大作业.docx
+│  ├─ 淘宝用户行为离线数据仓库_答辩.pptx
+│  ├─ 答辩演示脚本.md
+│  ├─ make_diagrams.py / generate_report.py / make_ppt.py
+│  └─ images/
+├─ data/                       # 原始 zip、六字段 CSV、审计 Profile
+├─ logs/                       # 运行日志与 quality_report.json
+└─ README.md
+```
 
-#### 使用说明
+## 环境要求
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+- Windows 10/11
+- SQL Server 2019 Developer Edition（或更高），启用 Windows 身份认证，本机实例 `localhost`
+- ODBC Driver 17 for SQL Server
+- Python 3.9+（推荐 Anaconda），依赖：
+  ```bash
+  pip install pyodbc python-docx python-pptx matplotlib PyMuPDF pywin32
+  ```
+- `curl`（Windows 10+ 自带）与 `sqlcmd`（随 SQL Server 客户端工具安装）
 
-#### 参与贡献
+数据库连接参数通过环境变量覆盖：`DW_SERVER`、`DW_DATABASE`、`DW_ODBC_DRIVER`。
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+## 一键运行
 
+在项目根目录执行：
 
-#### 特技
+```bash
+python etl/run_all.py
+```
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+流程：下载（首次）→ 预处理 → 建库建 Schema → ODS DDL/装载 → DWD → DWS → 维度回灌 → ADS
+→ 19 项质检 → 导出看板数据。全过程幂等，可重复执行；日志写入 `logs/etl_run_*.log`。
+
+首次运行若 `data/taobao_behavior_sample.zip` 不存在，会自动从公开镜像下载。
+
+### 分步执行
+
+```bash
+python etl/00_download_data.py
+python etl/01_prepare_data.py
+sqlcmd -S localhost -E -b -i sql/00_init_database.sql
+python etl/run_sql_file.py sql/10_ods_ddl.sql
+python etl/run_sql_file.py sql/20_dwd_ddl.sql
+python etl/run_sql_file.py sql/30_dws_ddl.sql
+python etl/run_sql_file.py sql/40_ads_ddl.sql
+python etl/10_load_ods.py
+python etl/run_sql_file.py sql/21_dwd_load.sql
+python etl/run_sql_file.py sql/31_dws_load.sql
+python etl/run_sql_file.py sql/22_dwd_dim_load.sql
+python etl/run_sql_file.py sql/41_ads_load.sql
+python etl/03_quality_check.py
+python etl/04_export_dashboard_data.py
+```
+
+## 查看看板
+
+方式一（直接打开）：双击 `dashboard/index.html`，`bundle.js` 已内联全部数据，无需服务器。
+
+方式二（本地服务）：
+
+```bash
+cd dashboard
+python -m http.server 8000
+# 浏览器访问 http://localhost:8000
+```
+
+六个页面支持 hash 深链接：
+`#overview` 数仓概览、`#dashboard` 大盘概览、`#funnel` 转化漏斗、
+`#retention` 留存复购、`#product` 商品类目、`#user` 用户时段。
+日期筛选对六个页面全部生效（商品/用户页基于日粒度明细实时重算），
+支持类目柱条下钻 Top 商品与上卷返回。
+也可通过 `?from=2014-12-01&to=2014-12-07` 直接指定区间，如
+`index.html?from=2014-12-01&to=2014-12-07#product`。
+
+## 交付物
+
+- 报告：`docs/淘宝用户行为离线数据仓库_期末大作业.docx`
+- 答辩 PPT：`docs/淘宝用户行为离线数据仓库_答辩.pptx`
+- 演示/录屏脚本：`docs/答辩演示脚本.md`
+- 质量报告：`logs/quality_report.json`
+
+重新生成报告与 PPT（需已存在 `dashboard/data`、`logs/quality_report.json` 与数据库）：
+
+```bash
+cd docs
+python make_diagrams.py
+python generate_report.py
+python make_ppt.py
+```
+
+## 口径说明
+
+- **时间**：源数据 `time` 为北京时间墙钟字符串，ODS 原样保留六字段原文；视图 `ods.v_user_behavior` 将其解析为 Unix 时间戳，DWD 加工时按 UTC+8 还原为北京时间与 `dt` / `hour_key`。
+- **区间口径**：商品与用户页按日粒度明细在浏览器端重算，商品浏览/加购/购买次数与精确值一致；类目、小时的 UV 与转化率采用“各日去重后累计”口径（全周期仍使用 ADS 去重口径）。
+- **去重**：按 `user_id + item_id + category_id + behavior_code + event_ts` 五元组去重，
+  `behavior_cnt` 记录合并前的日志条数，因此行为总量不丢失（DWD 合计 = ODS 行数）。
+- **漏斗**：采用“到达口径”逐层嵌套（浏览 ⊇ 收藏/加购/购买），保证各环节转化率 ≤ 1。
+- **归类**：数据集仅含行为日志，不含退款/退货，购买指 `behavior_type = 4` 的日志次数。
+- **复购**：周期内购买次数 ≥ 2 的用户数 / 购买用户数。
+
+## 小组成员与分工
+
+| 成员 | 分工 |
+| --- | --- |
+| A（姓名，学号） | 需求分析、概念/逻辑/物理设计、DWD 清洗与星型建模 |
+| B（姓名，学号） | DWS 主题汇总、ADS 指标开发与数据质量校验 |
+| C（姓名，学号） | 可视化看板设计与多维分析、PPT 制作与演示录制 |
+| D（姓名，学号） | 数据获取预处理、ETL 调度部署、报告统稿 |

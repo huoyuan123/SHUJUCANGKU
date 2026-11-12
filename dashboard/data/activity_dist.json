@@ -1,0 +1,38 @@
+[
+  {
+    "active_days_bucket": "1 天",
+    "bucket_order": 1,
+    "user_cnt": 90,
+    "user_ratio": 0.009
+  },
+  {
+    "active_days_bucket": "2 天",
+    "bucket_order": 2,
+    "user_cnt": 119,
+    "user_ratio": 0.0119
+  },
+  {
+    "active_days_bucket": "3 天",
+    "bucket_order": 3,
+    "user_cnt": 110,
+    "user_ratio": 0.011
+  },
+  {
+    "active_days_bucket": "4-5 天",
+    "bucket_order": 4,
+    "user_cnt": 274,
+    "user_ratio": 0.0274
+  },
+  {
+    "active_days_bucket": "6-7 天",
+    "bucket_order": 5,
+    "user_cnt": 335,
+    "user_ratio": 0.0335
+  },
+  {
+    "active_days_bucket": "8-9 天",
+    "bucket_order": 6,
+    "user_cnt": 9072,
+    "user_ratio": 0.9072
+  }
+]

@@ -1,0 +1,52 @@
+[
+  {
+    "layer": "ODS",
+    "table": "ods.user_behavior_raw",
+    "rows": 12256906
+  },
+  {
+    "layer": "DWD",
+    "table": "dwd.fact_user_behavior",
+    "rows": 6213379
+  },
+  {
+    "layer": "DWD",
+    "table": "dwd.dim_user",
+    "rows": 10000
+  },
+  {
+    "layer": "DWD",
+    "table": "dwd.dim_item",
+    "rows": 2876947
+  },
+  {
+    "layer": "DWD",
+    "table": "dwd.dim_category",
+    "rows": 8916
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.user_day_agg",
+    "rows": 202324
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.item_day_agg",
+    "rows": 4683584
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.user_period_agg",
+    "rows": 10000
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.item_period_agg",
+    "rows": 2876947
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.overview_daily",
+    "rows": 31
+  }
+]
