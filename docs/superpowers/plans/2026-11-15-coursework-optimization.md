@@ -70,4 +70,4 @@
 - [x] 做一次独立代码审查，修复实质问题后重新验证。
 - [x] 报告最终交付路径与验证结果；按用户后续明确授权推送优化分支。
 
-- [ ] 按用户后续授权提交并推送 codex/coursework-optimization，核对远端 SHA。
+- [x] 按用户后续授权提交并推送 codex/coursework-optimization，核对远端 SHA。

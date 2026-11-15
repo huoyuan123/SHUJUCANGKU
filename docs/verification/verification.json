@@ -56,5 +56,10 @@
     "sha256": "68cac96bdc9813a0ccc8cebb51bede29d2e5510161c6d69fe7718467f4ce924d",
     "unchanged": true
   },
-  "source_sha256": "68ba70bd6727033b71ef9780ece65933adff3e4310c4e21d76a11577d3b26ad1"
+  "source_sha256": "68ba70bd6727033b71ef9780ece65933adff3e4310c4e21d76a11577d3b26ad1",
+  "committed_export_regression": {
+    "passed": 13,
+    "failed": 0,
+    "original_raw_data_directory_present": false
+  }
 }

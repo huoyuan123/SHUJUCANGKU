@@ -24,4 +24,4 @@
 - 根目录 Word 模板为报告运行必需输入，将随本轮修改提交；五份大教材、要求 PDF 和 PPT 模板文本保留为用户本地参考资料。
 - 原始数据、虚拟环境、内部排版 PNG/PDF 均不纳入 Git。
 
-详细证据见 docs/verification/verification.json、分层质量报告和完整 ETL 日志。远端推送待最后执行。
+详细证据见 docs/verification/verification.json、分层质量报告和完整 ETL 日志。优化分支已推送到 origin/codex/coursework-optimization，并以 git ls-remote 核对远端包含实现提交 f3ab77bea107e26a0aa2552ac0e2e7391c0bc74c。提交导出副本在不含原始 data 目录的情况下，13 项测试也全部通过。
