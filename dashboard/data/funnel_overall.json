@@ -8,14 +8,14 @@
   },
   {
     "step_no": 2,
-    "step_name": "收藏",
+    "step_name": "收藏及更深",
     "user_cnt": 9659,
     "conv_from_prev": 0.9659,
     "conv_from_first": 0.9659
   },
   {
     "step_no": 3,
-    "step_name": "加购",
+    "step_name": "加购及更深",
     "user_cnt": 9466,
     "conv_from_prev": 0.98,
     "conv_from_first": 0.9466

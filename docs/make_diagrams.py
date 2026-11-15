@@ -33,52 +33,45 @@ def arrow(ax, x1, y1, x2, y2, color=CYAN):
 
 
 def architecture():
-    fig, ax = plt.subplots(figsize=(12, 5.2), dpi=170)
-    ax.set_xlim(0, 11.3); ax.set_ylim(0, 4.3); ax.axis("off")
+    fig, ax = plt.subplots(figsize=(8, 3.9), dpi=180)
+    ax.set_xlim(0, 8); ax.set_ylim(0, 3.9); ax.axis("off")
     steps = [
-        ("数据源", "淘宝移动端行为\n阿里天池日志", "#5b6b80", "原始粒度"),
-        ("ODS", "贴源层\n原始日志落地", CYAN, "原样落地"),
-        ("DWD", "明细层\n清洗·去重·维度关联", BLUE, "事务事实"),
-        ("DWS", "汇总层\n主题轻度聚合", VIOLET, "轻聚合"),
-        ("ADS", "应用层\nKPI 宽表·看板", ORANGE, "指标化"),
+        ("ODS", "贴源层\n原始六字段落地", CYAN, "原始日志与审计"),
+        ("DWD", "明细层\n小时合并与计数", BLUE, "事实与六个维度"),
+        ("DWS", "汇总层\n主题与周期汇总", VIOLET, "用户、商品、时段"),
+        ("ADS", "应用层\nKPI 与分析结果", ORANGE, "面向看板与报告"),
     ]
-    w, h, gap = 1.9, 1.5, 0.35
+    w, h, gap = 1.7, 1.5, 0.25
     x = 0.2
     for i, (t, s, c, lab) in enumerate(steps):
-        box(ax, x, 1.35, w, h, t, s, color=c, fs=16, sfs=9.5)
+        box(ax, x, 1.1, w, h, t, s, color=c, fs=18, sfs=12)
         if i:
-            arrow(ax, x - gap + 0.03, 2.1, x - 0.03, 2.1, color=c)
-        ax.text(x + w / 2, 0.95, lab, ha="center", fontsize=9.5, color=MUTED)
+            arrow(ax, x - gap + 0.03, 1.85, x - 0.03, 1.85, color=c)
+        ax.text(x + w / 2, 0.65, lab, ha="center", fontsize=11, color=MUTED)
         x += w + gap
-    ax.text(5.6, 3.85, "淘宝用户行为离线数据仓库分层架构", ha="center",
-            fontsize=17, fontweight="bold", color=NAVY)
-    ax.text(5.6, 3.35, "SQL Server 2019 离线 T+1 批处理 · Kimball 维度建模", ha="center",
-            fontsize=10.5, color=MUTED)
+    ax.text(4, 3.5, "淘宝用户行为数仓分层架构", ha="center",
+            fontsize=18, fontweight="bold", color=NAVY)
+    ax.text(4, 3.0, "历史日志输入 · SQL Server 离线全量批处理", ha="center",
+            fontsize=12, color=MUTED)
     fig.tight_layout()
     fig.savefig(OUT / "architecture.png", bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
 def bus_matrix():
-    themes = ["流量行为", "转化漏斗", "留存复购", "商品类目", "时间分布"]
-    dims = ["dim_date", "dim_hour", "dim_behavior", "dim_user", "dim_item", "dim_category"]
-    m = {
-        "流量行为": [1, 1, 1, 1, 1, 1],
-        "转化漏斗": [1, 0, 1, 1, 1, 0],
-        "留存复购": [1, 0, 0, 1, 0, 0],
-        "商品类目": [1, 0, 1, 1, 1, 1],
-        "时间分布": [1, 1, 1, 1, 0, 0],
-    }
-    fig, ax = plt.subplots(figsize=(9.6, 4.6), dpi=170)
+    themes = ["浏览行为", "收藏行为", "加购行为", "购买行为"]
+    dims = ["日期维", "小时维", "行为维", "用户维", "商品维", "类目维"]
+    m = {theme: [1, 1, 1, 1, 1, 1] for theme in themes}
+    fig, ax = plt.subplots(figsize=(8.4, 4.2), dpi=180)
     ax.axis("off")
-    colw, rowh, x0, y0 = 1.32, 0.66, 1.95, 3.35
+    colw, rowh, x0, y0 = 1.02, 0.66, 1.8, 3.05
     for j, d in enumerate(dims):
         ax.text(x0 + j * colw + colw / 2, y0 + 0.42, d, ha="center", va="center",
-                fontsize=10, fontweight="bold", color=NAVY, rotation=0)
+                fontsize=14, fontweight="bold", color=NAVY, rotation=0)
     for i, t in enumerate(themes):
         y = y0 - (i + 1) * rowh
         ax.text(x0 - 0.12, y + rowh / 2, t, ha="right", va="center",
-                fontsize=11, fontweight="bold", color=INK)
+                fontsize=13, fontweight="bold", color=INK)
         for j in range(len(dims)):
             ax.add_patch(FancyBboxPatch((x0 + j * colw + 0.08, y + 0.07), colw - 0.16, rowh - 0.14,
                                         boxstyle="round,pad=0.01,rounding_size=0.01",
@@ -86,9 +79,9 @@ def bus_matrix():
                                         edgecolor="#dce7f2", linewidth=1))
             if m[t][j]:
                 ax.text(x0 + j * colw + colw / 2, y + rowh / 2, "√", ha="center", va="center",
-                        fontsize=13, color=CYAN, fontweight="bold")
+                        fontsize=15, color=CYAN, fontweight="bold")
     ax.text(x0 + len(dims) * colw / 2, y0 + 0.95, "总线矩阵（业务过程 × 一致性维度）",
-            ha="center", fontsize=15, fontweight="bold", color=NAVY)
+            ha="center", fontsize=17, fontweight="bold", color=NAVY)
     ax.set_xlim(0, x0 + len(dims) * colw + 0.2)
     ax.set_ylim(0.1, y0 + 1.2)
     fig.tight_layout()
@@ -104,7 +97,7 @@ def star_schema():
         (0.45, 0.45, 2.35, 0.95, "dim_hour", "小时维"),
         (3.55, 0.35, 2.35, 0.95, "dim_behavior", "行为类型维"),
         (4.15, 4.75, 1.70, 0.80, "dim_category", "类目维"),
-        (7.20, 4.55, 2.35, 0.95, "dim_user", "用户维（RFM 画像）"),
+        (7.20, 4.55, 2.35, 0.95, "dim_user", "用户维（行为画像）"),
         (7.20, 0.45, 2.35, 0.95, "dim_item", "商品维"),
     ]
     c = (5.0, 3.0)
@@ -112,14 +105,12 @@ def star_schema():
         p = (x + w / 2, y + h / 2)
         arrow(ax, p[0], p[1], c[0] + (0.15 if p[0] < c[0] else -0.15),
               c[1] + (0.1 if p[1] < c[1] else -0.1), color="#b8c7d9")
-    box(ax, 3.65, 2.35, 2.7, 1.3, "fact_user_behavior", "行为事实表（事务粒度）",
-        color=ORANGE, fs=12, sfs=8.5)
+    box(ax, 3.65, 2.35, 2.7, 1.3, "fact_user_behavior", "小时粒度行为计数\nbehavior_cnt 保留次数",
+        color=ORANGE, fs=15, sfs=13)
     for x, y, w, h, t, s in dims:
-        box(ax, x, y, w, h, t, s, color=BLUE, fs=11, sfs=8.5)
+        box(ax, x, y, w, h, t, s, color=BLUE, fs=14, sfs=13)
     ax.text(5, 5.85, "DWD 星型模型（1 事实 + 6 维度）", ha="center",
-            fontsize=15, fontweight="bold", color=NAVY)
-    ax.text(5, 1.95, "度量：behavior_cnt=1（去重后次数）\n退化属性：event_ts、dt、date_key、hour_key",
-            ha="center", fontsize=9, color=MUTED)
+            fontsize=18, fontweight="bold", color=NAVY)
     fig.tight_layout()
     fig.savefig(OUT / "star_schema.png", bbox_inches="tight", facecolor="white")
     plt.close(fig)
@@ -127,25 +118,32 @@ def star_schema():
 
 def etl_flow():
     steps = [
-        ("① 数据获取", "Kaggle 镜像分片并行下载\nzip 完整性校验", CYAN),
-        ("② 数据预处理", "解压·字段校验·类型校验\nCRLF→LF·生成审计 Profile", GREEN),
+        ("① 数据获取", "Kaggle 镜像分片下载\nZIP CRC 与 SHA-256", CYAN),
+        ("② 数据预处理", "字段与类型校验\n统一换行·审计计数", GREEN),
         ("③ ODS 装载", "BULK INSERT 导入\n原始 6 字段原样落地", CYAN),
-        ("④ DWD 加工", "时区转换·精确去重\n维度关联·星型建模", BLUE),
-        ("⑤ DWS 汇总", "用户/商品/类目/时段\n主题轻聚合", VIOLET),
-        ("⑥ ADS 应用", "KPI 宽表·漏斗·留存\nTopN·RFM 分层", ORANGE),
-        ("⑦ 质检与导出", "19 项一致性校验\nJSON + bundle.js 导出", GREEN),
+        ("④ DWD 加工", "时间解析·小时合并\n计数保留·星型建模", BLUE),
+        ("⑤ DWS 汇总", "用户/商品/类目/时段\n主题汇总·维度回灌", VIOLET),
+        ("⑥ ADS 应用", "行为到达·留存\nTopN·行为分层", ORANGE),
+        ("⑦ 质检与导出", "分层对账·引用校验\nJSON 与质量报告", GREEN),
     ]
-    fig, ax = plt.subplots(figsize=(12.5, 3.4), dpi=170)
-    ax.set_xlim(0, 12.5); ax.set_ylim(0, 3.2); ax.axis("off")
-    w, gap = 1.55, 0.18
-    x = 0.12
-    for i, (t, s, c) in enumerate(steps):
-        box(ax, x, 0.75, w, 1.6, t, s, color=c, fs=10.5, sfs=7.8)
-        if i:
-            arrow(ax, x - gap + 0.01, 1.55, x - 0.01, 1.55, color=c)
-        x += w + gap
-    ax.text(6.25, 2.95, "ETL 主流程（一键 run_all.py 编排）", ha="center",
-            fontsize=14, fontweight="bold", color=NAVY)
+    fig, ax = plt.subplots(figsize=(9.4, 4.8), dpi=180)
+    ax.set_xlim(0, 9.4); ax.set_ylim(0, 4.8); ax.axis("off")
+    positions = [(0.2 + 2.3 * col, 2.7) for col in range(4)]
+    positions += [(0.2 + 2.3 * col, 0.6) for col in [3, 2, 1]]
+    for i, ((title, subtitle, color), (x, y)) in enumerate(zip(steps, positions)):
+        box(ax, x, y, 1.95, 1.3, title, subtitle, color=color, fs=15, sfs=13)
+        if i and i != 4:
+            previous_x, previous_y = positions[i - 1]
+            if y == 2.7:
+                arrow(ax, previous_x + 1.97, y + 0.65, x - 0.02, y + 0.65, color=color)
+            else:
+                arrow(ax, previous_x - 0.02, y + 0.65, x + 1.97, y + 0.65, color=color)
+    arrow(ax, 8.075, 2.68, 8.075, 1.92, color=VIOLET)
+    arrow(ax, 2.48, 1.25, 2.17, 1.25, color=GREEN)
+    ax.text(1.175, 1.45, "已校验数据", ha="center", fontsize=15, fontweight="bold", color=NAVY)
+    ax.text(1.175, 0.95, "JSON 与本地看板", ha="center", fontsize=13, color=MUTED)
+    ax.text(4.7, 4.45, "离线 ETL 主流程", ha="center",
+            fontsize=20, fontweight="bold", color=NAVY)
     fig.tight_layout()
     fig.savefig(OUT / "etl_flow.png", bbox_inches="tight", facecolor="white")
     plt.close(fig)

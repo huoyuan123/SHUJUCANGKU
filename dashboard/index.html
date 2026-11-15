@@ -23,7 +23,7 @@
       <span class="nav-ico">◨</span><span>大盘概览</span>
     </button>
     <button class="nav-item" data-view="funnel">
-      <span class="nav-ico">▽</span><span>转化漏斗</span>
+      <span class="nav-ico">▽</span><span>行为到达</span>
     </button>
     <button class="nav-item" data-view="retention">
       <span class="nav-ico">↻</span><span>留存复购</span>
@@ -171,13 +171,13 @@
     </div>
   </section>
 
-  <!-- ===================== 转化漏斗 ===================== -->
+  <!-- ===================== 行为到达 ===================== -->
   <section class="view" id="view-funnel">
     <div class="grid grid-2-1">
       <div class="card">
         <div class="card-head">
-          <h2>整体转化漏斗</h2>
-          <span class="card-hint">周期内去重用户数</span>
+          <h2>区间行为到达分层</h2>
+          <span class="card-hint">区间去重；不要求同商品或行为先后</span>
         </div>
         <div class="chart chart-lg" id="chartFunnel"></div>
         <div class="insight" id="insightFunnel"></div>
@@ -193,7 +193,7 @@
     <div class="card">
       <div class="card-head">
         <h2>每日转化率趋势</h2>
-        <span class="card-hint">浏览→收藏 / 收藏→加购 / 加购→购买 / 浏览→购买</span>
+          <span class="card-hint">按日统计各行为层级的到达人数比例</span>
       </div>
       <div class="chart" id="chartFunnelDaily"></div>
       <div class="insight" id="insightFunnelDaily"></div>
@@ -237,7 +237,7 @@
       <div class="card">
         <div class="card-head">
           <h2>热门商品 Top 15</h2>
-          <span class="card-hint">按购买次数排序</span>
+          <span class="card-hint" id="productRankHint">按购买次数排序</span>
         </div>
         <div class="chart" id="chartTopItems"></div>
         <div class="insight" id="insightTopItems"></div>
@@ -276,7 +276,7 @@
       </div>
       <div class="table-wrap">
         <table class="table" id="itemTable">
-          <thead><tr><th>排名</th><th>商品ID</th><th>类目ID</th><th>浏览</th><th>加购</th><th>购买</th><th>购买用户</th><th>转化率</th></tr></thead>
+          <thead><tr><th>排名</th><th>商品ID</th><th>类目ID</th><th>浏览</th><th>加购</th><th>购买</th><th>购买用户</th><th>购买/浏览次数比</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -289,8 +289,8 @@
     <div class="grid grid-3">
       <div class="card">
         <div class="card-head">
-          <h2>用户 RFM 分层</h2>
-          <span class="card-hint">简化 RFM 规则</span>
+          <h2>活跃与购买行为分层</h2>
+          <span class="card-hint">最近活跃、活跃天数、购买次数；不含金额</span>
         </div>
         <div class="chart chart-md" id="chartSegment"></div>
         <div class="insight" id="insightSegment"></div>

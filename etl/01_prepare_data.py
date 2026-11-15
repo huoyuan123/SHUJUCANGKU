@@ -53,6 +53,8 @@ def main() -> None:
     empty_geohash = empty_category = empty_time = 0
     invalid_behavior = invalid_time = out_of_range = 0
     behaviors = Counter()
+    rejected = Counter()
+    time_cache = {}
     min_ts = None
     max_ts = None
     users = set()
@@ -104,7 +106,9 @@ def main() -> None:
                 if cat_b:
                     categories.add(int(cat_b))
 
-                ts = parse_time(time_b.decode("ascii", "ignore")) if time_b else None
+                if time_b not in time_cache:
+                    time_cache[time_b] = parse_time(time_b.decode("ascii", "ignore")) if time_b else None
+                ts = time_cache[time_b]
                 if ts is None:
                     invalid_time += 1
                 else:
@@ -112,6 +116,17 @@ def main() -> None:
                     max_ts = ts if max_ts is None else max(max_ts, ts)
                     if not (range_lo <= ts < range_hi):
                         out_of_range += 1
+
+                # Audit DWD filters independently of hourly aggregation. Repeated
+                # actions within an hour are retained, not classified as rejects.
+                if int(user_b) <= 0 or int(item_b) <= 0 or not cat_b or int(cat_b) <= 0:
+                    rejected["invalid_id"] += 1
+                elif beh_b not in VALID_BEHAVIOR:
+                    rejected["invalid_behavior"] += 1
+                elif ts is None:
+                    rejected["invalid_time"] += 1
+                elif not (range_lo <= ts < range_hi):
+                    rejected["time_out_of_range"] += 1
 
                 # 原样保留六个字段（仅统一换行与去除首尾空白）
                 out.write(b",".join([user_b, item_b, beh_b, geo_b, cat_b, time_b]) + b"\n")
@@ -133,6 +148,9 @@ def main() -> None:
         "rows_read": total,
         "rows_kept": written,
         "rows_written": written,
+        "dwd_rejected_rows": sum(rejected.values()),
+        "dwd_rejection_reasons": dict(rejected),
+        "dwd_accepted_behavior_count": written - sum(rejected.values()),
         "invalid_rows": {
             "bad_field_count": bad_field,
             "bad_value": bad_value,

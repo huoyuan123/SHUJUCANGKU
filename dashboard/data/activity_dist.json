@@ -32,7 +32,19 @@
   {
     "active_days_bucket": "8-9 天",
     "bucket_order": 6,
-    "user_cnt": 9072,
-    "user_ratio": 0.9072
+    "user_cnt": 406,
+    "user_ratio": 0.0406
+  },
+  {
+    "active_days_bucket": "10-19 天",
+    "bucket_order": 7,
+    "user_cnt": 2890,
+    "user_ratio": 0.289
+  },
+  {
+    "active_days_bucket": "20 天及以上",
+    "bucket_order": 8,
+    "user_cnt": 5776,
+    "user_ratio": 0.5776
   }
 ]

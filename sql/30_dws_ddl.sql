@@ -86,7 +86,7 @@ CREATE TABLE dws.funnel_day_agg
 );
 GO
 
-/* 用户周期汇总（用于复购、RFM、用户分层） */
+/* 用户周期汇总（用于复购与用户行为分层） */
 IF OBJECT_ID(N'dws.user_period_agg', N'U') IS NOT NULL DROP TABLE dws.user_period_agg;
 GO
 CREATE TABLE dws.user_period_agg

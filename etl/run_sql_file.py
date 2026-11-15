@@ -1,6 +1,7 @@
 """按 GO 批次执行 SQL 文件（供各 ETL 步骤与总调度复用）。"""
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 import time
@@ -8,19 +9,24 @@ from pathlib import Path
 
 import pyodbc
 
-from config import ODBC_CONN_STR
+from config import DATABASE, connection_string
 
 
-def connect() -> pyodbc.Connection:
-    return pyodbc.connect(ODBC_CONN_STR, autocommit=True, timeout=30)
+def connect(database: str | None = None) -> pyodbc.Connection:
+    return pyodbc.connect(connection_string(database), autocommit=True, timeout=30)
 
 
-def run_sql_file(path: str | Path) -> None:
+def run_sql_file(path: str | Path, initial_database: str | None = None) -> None:
     path = Path(path)
     text = path.read_text(encoding="utf-8-sig")
+    identifier = "[" + DATABASE.replace("]", "]]") + "]"
+    literal = DATABASE.replace("'", "''")
+    text = text.replace("DB_ID(N'taobao_dw')", f"DB_ID(N'{literal}')")
+    text = re.sub(r"\b(CREATE\s+DATABASE|USE)\s+taobao_dw\b",
+                  lambda match: match.group(1) + " " + identifier, text, flags=re.I)
     batches = [b.strip() for b in re.split(r"(?im)^\s*GO\s*$", text) if b.strip()]
     print(f"\n==> 执行 {path.name} ({len(batches)} 个批次)")
-    cn = connect()
+    cn = connect(initial_database)
     cn.timeout = 0
     try:
         for i, batch in enumerate(batches, 1):
@@ -36,7 +42,9 @@ def run_sql_file(path: str | Path) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        raise SystemExit("用法: python etl/run_sql_file.py sql/xx.sql [more.sql...]")
-    for f in sys.argv[1:]:
-        run_sql_file(f)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--initial-database", default=None)
+    parser.add_argument("files", nargs="+")
+    args = parser.parse_args()
+    for f in args.files:
+        run_sql_file(f, initial_database=args.initial_database)

@@ -1,14 +1,14 @@
 /* ============================================================
    22_dwd_dim_load.sql — 维度表加载（依赖 DWS 周期汇总）
    说明：源数据仅提供脱敏 ID，用户/商品/类目维度属性由行为数据
-         回灌生成（profile dimension），RFM 分层在 ETL 内完成。
+         回灌生成（profile dimension），活跃与购买行为分层在 ETL 内完成。
    ============================================================ */
 USE taobao_dw;
 GO
 SET NOCOUNT ON;
 GO
 
-/* ---------- 用户维 + 简化 RFM ---------- */
+/* ---------- 用户维 + 最近活跃/活跃天数/购买次数评分 ---------- */
 TRUNCATE TABLE dwd.dim_user;
 GO
 ;WITH base AS
@@ -29,16 +29,16 @@ GO
 scored AS
 (
     SELECT *,
-        NTILE(4) OVER (ORDER BY recency_days DESC) AS r_raw,   -- 越近活跃分越高
-        NTILE(4) OVER (ORDER BY active_days ASC)   AS f_raw,   -- 越活跃分越高
-        NTILE(4) OVER (ORDER BY buy_cnt ASC)       AS m_raw    -- 购买越多分越高
+        NTILE(4) OVER (ORDER BY recency_days DESC, user_id) AS r_raw,
+        NTILE(4) OVER (ORDER BY active_days ASC, user_id)   AS f_raw,
+        NTILE(4) OVER (ORDER BY buy_cnt ASC, user_id)       AS buy_raw
     FROM base
 )
 INSERT INTO dwd.dim_user WITH (TABLOCK)
 (
     user_id, first_active_date, last_active_date, active_days,
     pv_cnt, fav_cnt, cart_cnt, buy_cnt, behavior_cnt, is_buyer,
-    buyer_level, r_score, f_score, m_score, user_segment
+    buyer_level, r_score, f_score, buy_score, user_segment
 )
 SELECT
     user_id,
@@ -59,12 +59,12 @@ SELECT
     END,
     r_raw,
     f_raw,
-    CASE WHEN buy_cnt = 0 THEN 1 ELSE m_raw END,
+    CASE WHEN buy_cnt = 0 THEN 1 ELSE buy_raw END,
     CASE
         WHEN buy_cnt = 0 THEN N'浏览未购'
-        WHEN r_raw >= 3 AND f_raw >= 3 AND m_raw >= 3 THEN N'高价值买家'
-        WHEN m_raw >= 3 AND r_raw < 3                  THEN N'流失风险买家'
-        WHEN f_raw >= 3 AND m_raw < 3                  THEN N'潜力买家'
+        WHEN r_raw >= 3 AND f_raw >= 3 AND buy_raw >= 3 THEN N'高活跃高频买家'
+        WHEN buy_raw >= 3 AND r_raw < 3               THEN N'高频低近期活跃买家'
+        WHEN f_raw >= 3 AND buy_raw < 3               THEN N'活跃低频买家'
         ELSE N'一般买家'
     END
 FROM scored

@@ -1,5 +1,12 @@
 {
-  "generated_at": "2026-11-12 22:48:48",
+  "data_version": 2,
+  "runtime": {
+    "python": "3.13.7",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "sql_server": "15.00.4430",
+    "odbc_driver": "msodbcsql17.dll"
+  },
+  "generated_at": "2026-11-15 23:10:09",
   "project": "淘宝用户行为离线数据仓库（ODS-DWD-DWS-ADS）",
   "data_source": "阿里天池淘宝移动端用户行为数据集（tianchi_mobile_recommend_train_user 公开镜像，2014-11-18~2014-12-18）",
   "date_range": [

@@ -151,7 +151,7 @@ CREATE TABLE ads.weekday_trend
 );
 GO
 
-/* 用户分层（简化 RFM） */
+/* 用户分层（活跃与购买行为） */
 IF OBJECT_ID(N'ads.user_segment', N'U') IS NOT NULL DROP TABLE ads.user_segment;
 GO
 CREATE TABLE ads.user_segment

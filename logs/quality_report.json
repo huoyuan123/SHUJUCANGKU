@@ -1,7 +1,7 @@
 {
-  "generated_at": "2026-11-12 22:28:31",
-  "total_checks": 19,
-  "passed": 19,
+  "generated_at": "2026-11-15 23:09:48",
+  "total_checks": 35,
+  "passed": 35,
   "failed": 0,
   "warned": 0,
   "checks": [
@@ -26,9 +26,24 @@
       "detail": "DWD=6,213,379"
     },
     {
-      "name": "DWD 行为次数合计 <= ODS 行数",
+      "name": "预处理输入输出与剔除对账",
       "status": "PASS",
-      "detail": "DWD 行为次数=12,256,906, ODS=12,256,906（差额为清洗/去重合并）"
+      "detail": "原始=12,256,906, 入仓=12,256,906, 格式/值剔除=0"
+    },
+    {
+      "name": "ODS 与源文件审计行数一致",
+      "status": "PASS",
+      "detail": "ODS=12,256,906, 审计=12,256,906"
+    },
+    {
+      "name": "ODS = DWD 行为次数 + 清洗剔除",
+      "status": "PASS",
+      "detail": "ODS=12,256,906, DWD 行为次数=12,256,906, 清洗剔除=0；小时合并不属于剔除"
+    },
+    {
+      "name": "DWD 与独立预处理审计一致",
+      "status": "PASS",
+      "detail": "DWD=12,256,906, 审计有效行为=12,256,906"
     },
     {
       "name": "DWD 与 DWS 用户日行为总数一致",
@@ -51,9 +66,49 @@
       "detail": "空值记录=0"
     },
     {
-      "name": "事实表日期覆盖",
+      "name": "事实表完整日期覆盖",
       "status": "PASS",
-      "detail": "2014-11-18 ~ 2014-12-18，共 31 天"
+      "detail": "2014-11-18 ~ 2014-12-18，共 31 天；预期 2014-11-18~2014-12-18"
+    },
+    {
+      "name": "事实表小时粒度唯一",
+      "status": "PASS",
+      "detail": "重复粒度组合=0"
+    },
+    {
+      "name": "事实行为次数为正",
+      "status": "PASS",
+      "detail": "非正计数=0"
+    },
+    {
+      "name": "事实表引用 dim_user 完整",
+      "status": "PASS",
+      "detail": "无对应维度的事实行=0"
+    },
+    {
+      "name": "事实表引用 dim_item 完整",
+      "status": "PASS",
+      "detail": "无对应维度的事实行=0"
+    },
+    {
+      "name": "事实表引用 dim_category 完整",
+      "status": "PASS",
+      "detail": "无对应维度的事实行=0"
+    },
+    {
+      "name": "事实表引用 dim_date 完整",
+      "status": "PASS",
+      "detail": "无对应维度的事实行=0"
+    },
+    {
+      "name": "事实表引用 dim_hour 完整",
+      "status": "PASS",
+      "detail": "无对应维度的事实行=0"
+    },
+    {
+      "name": "事实表引用 dim_behavior 完整",
+      "status": "PASS",
+      "detail": "无对应维度的事实行=0"
     },
     {
       "name": "用户维与事实表用户数一致",
@@ -96,9 +151,36 @@
       "detail": "ADS 天数=31, 事实表天数=31"
     },
     {
+      "name": "活跃天数 8-9 天 分桶准确",
+      "status": "PASS",
+      "detail": "期望=406, 实际=406"
+    },
+    {
+      "name": "活跃天数 10-19 天 分桶准确",
+      "status": "PASS",
+      "detail": "期望=2890, 实际=2890"
+    },
+    {
+      "name": "活跃天数 20 天及以上 分桶准确",
+      "status": "PASS",
+      "detail": "期望=5776, 实际=5776"
+    },
+    {
+      "name": "KPI 加权留存口径一致",
+      "status": "PASS",
+      "detail": "精确值=0.797508965883, 字典四位小数=0.7975"
+    },
+    {
+      "name": "分层表对象齐全",
+      "status": "PASS",
+      "detail": "{'ads': 17, 'dwd': 7, 'dws': 12, 'ods': 2}"
+    },
+    {
       "name": "日期序列连续",
       "status": "PASS",
       "detail": "实际 31 天，跨度 31 天"
     }
-  ]
+  ],
+  "source_sha256": "68ba70bd6727033b71ef9780ece65933adff3e4310c4e21d76a11577d3b26ad1",
+  "source_url": "https://www.kaggle.com/api/v1/datasets/download/yijiajia/taobao-userbehavior?datasetVersionNumber=1"
 }
