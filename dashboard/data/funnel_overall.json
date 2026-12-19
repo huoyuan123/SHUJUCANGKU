@@ -1,0 +1,30 @@
+[
+  {
+    "step_no": 1,
+    "step_name": "浏览",
+    "user_cnt": 10000,
+    "conv_from_prev": null,
+    "conv_from_first": 1.0
+  },
+  {
+    "step_no": 2,
+    "step_name": "收藏",
+    "user_cnt": 9659,
+    "conv_from_prev": 0.9659,
+    "conv_from_first": 0.9659
+  },
+  {
+    "step_no": 3,
+    "step_name": "加购",
+    "user_cnt": 9466,
+    "conv_from_prev": 0.98,
+    "conv_from_first": 0.9466
+  },
+  {
+    "step_no": 4,
+    "step_name": "购买",
+    "user_cnt": 8886,
+    "conv_from_prev": 0.9387,
+    "conv_from_first": 0.8886
+  }
+]

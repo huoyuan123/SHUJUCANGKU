@@ -1,0 +1,86 @@
+[
+  {
+    "kpi_code": "avg_retention",
+    "kpi_name": "平均次日留存率",
+    "kpi_value": "0.7974",
+    "unit": "比例",
+    "definition": "各日次日留存率的平均值（不含最后一天）"
+  },
+  {
+    "kpi_code": "buy_total",
+    "kpi_name": "购买次数",
+    "kpi_value": "120205",
+    "unit": "次",
+    "definition": "行为类型为 buy 的记录数合计"
+  },
+  {
+    "kpi_code": "buyer_rate",
+    "kpi_name": "用户购买率",
+    "kpi_value": "0.8886",
+    "unit": "比例",
+    "definition": "购买用户数 / 活跃用户数"
+  },
+  {
+    "kpi_code": "buyer_uv",
+    "kpi_name": "购买用户数",
+    "kpi_value": "8886",
+    "unit": "人",
+    "definition": "统计周期内有 buy 行为的去重用户数"
+  },
+  {
+    "kpi_code": "cart_to_buy",
+    "kpi_name": "加购-购买转化率",
+    "kpi_value": "0.9387",
+    "unit": "比例",
+    "definition": "购买用户数 / 加购及更深用户数（到达口径，周期内去重）"
+  },
+  {
+    "kpi_code": "daily_avg_uv",
+    "kpi_name": "日均活跃用户数",
+    "kpi_value": "6526.58",
+    "unit": "人/天",
+    "definition": "各日去重活跃用户数的平均值"
+  },
+  {
+    "kpi_code": "pv_per_uv",
+    "kpi_name": "人均浏览次数",
+    "kpi_value": "1155.06",
+    "unit": "次/人",
+    "definition": "浏览总次数 / 活跃用户数"
+  },
+  {
+    "kpi_code": "pv_to_buy",
+    "kpi_name": "浏览-购买转化率",
+    "kpi_value": "0.8886",
+    "unit": "比例",
+    "definition": "购买用户数 / 浏览用户数（到达口径，周期内去重）"
+  },
+  {
+    "kpi_code": "pv_total",
+    "kpi_name": "浏览总次数",
+    "kpi_value": "11550581",
+    "unit": "次",
+    "definition": "行为类型为 pv 的记录数合计"
+  },
+  {
+    "kpi_code": "repurchase_rate",
+    "kpi_name": "复购率",
+    "kpi_value": "0.9169",
+    "unit": "比例",
+    "definition": "购买次数≥2 的用户数 / 购买用户数"
+  },
+  {
+    "kpi_code": "total_behavior",
+    "kpi_name": "行为总次数",
+    "kpi_value": "12256906",
+    "unit": "次",
+    "definition": "pv/fav/cart/buy 四类行为记录数合计（含重复日志合并计数）"
+  },
+  {
+    "kpi_code": "uv_total",
+    "kpi_name": "活跃用户数",
+    "kpi_value": "10000",
+    "unit": "人",
+    "definition": "统计周期内有任意行为的去重用户数"
+  }
+]

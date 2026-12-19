@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>淘宝用户行为离线数据仓库 · 分析看板</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-logo">DW</div>
+    <div>
+      <div class="brand-title">淘宝电商数仓</div>
+      <div class="brand-sub">ODS · DWD · DWS · ADS</div>
+    </div>
+  </div>
+  <nav class="nav">
+    <button class="nav-item active" data-view="overview">
+      <span class="nav-ico">◧</span><span>数仓概览</span>
+    </button>
+    <button class="nav-item" data-view="dashboard">
+      <span class="nav-ico">◨</span><span>大盘概览</span>
+    </button>
+    <button class="nav-item" data-view="funnel">
+      <span class="nav-ico">▽</span><span>转化漏斗</span>
+    </button>
+    <button class="nav-item" data-view="retention">
+      <span class="nav-ico">↻</span><span>留存复购</span>
+    </button>
+    <button class="nav-item" data-view="product">
+      <span class="nav-ico">◈</span><span>商品类目</span>
+    </button>
+    <button class="nav-item" data-view="user">
+      <span class="nav-ico">◉</span><span>用户时段</span>
+    </button>
+  </nav>
+  <div class="sidebar-foot">
+    <div class="foot-label">数据周期</div>
+    <div class="foot-value" id="sideDateRange">--</div>
+    <div class="foot-meta" id="sideRows">--</div>
+  </div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1 id="pageTitle">数仓概览</h1>
+      <p id="pageSub">分层架构、数据质量与指标口径</p>
+    </div>
+    <div class="filters">
+      <label class="filter-label">开始日期
+        <input type="date" id="dateFrom">
+      </label>
+      <label class="filter-label">结束日期
+        <input type="date" id="dateTo">
+      </label>
+      <button class="btn-reset" id="resetFilter">重置</button>
+      <span class="badge" id="filterBadge">全部日期</span>
+    </div>
+  </header>
+
+  <!-- ===================== 数仓概览 ===================== -->
+  <section class="view active" id="view-overview">
+    <div class="pipeline-panel">
+      <div class="pipeline">
+        <div class="pipe-node source">
+          <div class="pipe-kicker">数据源</div>
+          <div class="pipe-name">UserBehavior</div>
+          <div class="pipe-desc">阿里天池行为日志</div>
+        </div>
+        <div class="pipe-arrow"></div>
+        <div class="pipe-node ods">
+          <div class="pipe-kicker">ODS</div>
+          <div class="pipe-name">贴源层</div>
+          <div class="pipe-desc">原始日志原样落地</div>
+        </div>
+        <div class="pipe-arrow"></div>
+        <div class="pipe-node dwd">
+          <div class="pipe-kicker">DWD</div>
+          <div class="pipe-name">明细层</div>
+          <div class="pipe-desc">清洗 · 去重 · 维度关联</div>
+        </div>
+        <div class="pipe-arrow"></div>
+        <div class="pipe-node dws">
+          <div class="pipe-kicker">DWS</div>
+          <div class="pipe-name">汇总层</div>
+          <div class="pipe-desc">按主题轻度聚合</div>
+        </div>
+        <div class="pipe-arrow"></div>
+        <div class="pipe-node ads">
+          <div class="pipe-kicker">ADS</div>
+          <div class="pipe-name">应用层</div>
+          <div class="pipe-desc">KPI 宽表 · 看板服务</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-4" id="layerCards"></div>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>数据质量校验</h2>
+          <span class="card-hint" id="qualityHint">--</span>
+        </div>
+        <div class="quality-list" id="qualityList"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>KPI 口径字典</h2>
+          <span class="card-hint">全组统一口径</span>
+        </div>
+        <div class="table-wrap">
+          <table class="table" id="kpiTable">
+            <thead><tr><th>指标</th><th>取值</th><th>口径定义</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>分层表规模</h2>
+        <span class="card-hint">各层核心表行数</span>
+      </div>
+      <div class="chart chart-sm" id="chartLayers"></div>
+      <div class="insight" id="insightLayers"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 大盘概览 ===================== -->
+  <section class="view" id="view-dashboard">
+    <div class="grid grid-6" id="kpiCards"></div>
+    <div class="grid grid-2-1">
+      <div class="card">
+        <div class="card-head">
+          <h2>每日流量与购买趋势</h2>
+          <span class="card-hint">PV 柱状 · UV / 购买用户折线</span>
+        </div>
+        <div class="chart" id="chartDaily"></div>
+        <div class="insight" id="insightDaily"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>行为构成</h2>
+          <span class="card-hint">pv / fav / cart / buy</span>
+        </div>
+        <div class="chart" id="chartBehaviorMix"></div>
+        <div class="insight" id="insightBehaviorMix"></div>
+      </div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>星期行为节律</h2>
+          <span class="card-hint">按周一至周日汇总</span>
+        </div>
+        <div class="chart" id="chartWeekday"></div>
+        <div class="insight" id="insightWeekday"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>每日购买率</h2>
+          <span class="card-hint">购买用户 / 活跃用户</span>
+        </div>
+        <div class="chart" id="chartBuyerRate"></div>
+        <div class="insight" id="insightBuyerRate"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 转化漏斗 ===================== -->
+  <section class="view" id="view-funnel">
+    <div class="grid grid-2-1">
+      <div class="card">
+        <div class="card-head">
+          <h2>整体转化漏斗</h2>
+          <span class="card-hint">周期内去重用户数</span>
+        </div>
+        <div class="chart chart-lg" id="chartFunnel"></div>
+        <div class="insight" id="insightFunnel"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>漏斗环节明细</h2>
+          <span class="card-hint">环节转化率 / 整体转化率</span>
+        </div>
+        <div class="funnel-steps" id="funnelSteps"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>每日转化率趋势</h2>
+        <span class="card-hint">浏览→收藏 / 收藏→加购 / 加购→购买 / 浏览→购买</span>
+      </div>
+      <div class="chart" id="chartFunnelDaily"></div>
+      <div class="insight" id="insightFunnelDaily"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 留存复购 ===================== -->
+  <section class="view" id="view-retention">
+    <div class="grid grid-4" id="retentionCards"></div>
+    <div class="grid grid-2-1">
+      <div class="card">
+        <div class="card-head">
+          <h2>次日留存</h2>
+          <span class="card-hint">活跃用户数与次日仍活跃用户数</span>
+        </div>
+        <div class="chart" id="chartRetention"></div>
+        <div class="insight" id="insightRetention"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>购买次数分布</h2>
+          <span class="card-hint">购买用户按购买次数分桶</span>
+        </div>
+        <div class="chart" id="chartRepurchase"></div>
+        <div class="insight" id="insightRepurchase"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>用户活跃天数分布</h2>
+        <span class="card-hint">统计周期内活跃天数</span>
+      </div>
+      <div class="chart chart-sm" id="chartActivity"></div>
+      <div class="insight" id="insightActivity"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 商品类目 ===================== -->
+  <section class="view" id="view-product">
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>热门商品 Top 15</h2>
+          <span class="card-hint">按购买次数排序</span>
+        </div>
+        <div class="chart" id="chartTopItems"></div>
+        <div class="insight" id="insightTopItems"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>热门类目 Top 12</h2>
+          <span class="card-hint">点击柱条查看类目下商品（下钻）</span>
+        </div>
+        <div class="chart" id="chartCategories"></div>
+        <div class="insight" id="insightCategories"></div>
+      </div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>类目浏览与转化</h2>
+          <span class="card-hint">PV 规模 × 用户购买转化率</span>
+        </div>
+        <div class="chart" id="chartCategoryScatter"></div>
+        <div class="insight" id="insightCategoryScatter"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>加购未购商品 Top 15</h2>
+          <span class="card-hint">加购用户中未购买该商品的人数</span>
+        </div>
+        <div class="chart" id="chartCartAbandon"></div>
+        <div class="insight" id="insightCartAbandon"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2 id="drillTitle">类目下钻：全部热门商品</h2>
+        <button class="btn-reset hidden" id="rollupBtn">上卷返回</button>
+      </div>
+      <div class="table-wrap">
+        <table class="table" id="itemTable">
+          <thead><tr><th>排名</th><th>商品ID</th><th>类目ID</th><th>浏览</th><th>加购</th><th>购买</th><th>购买用户</th><th>转化率</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="insight" id="insightItemTable"></div>
+    </div>
+  </section>
+
+  <!-- ===================== 用户时段 ===================== -->
+  <section class="view" id="view-user">
+    <div class="grid grid-3">
+      <div class="card">
+        <div class="card-head">
+          <h2>用户 RFM 分层</h2>
+          <span class="card-hint">简化 RFM 规则</span>
+        </div>
+        <div class="chart chart-md" id="chartSegment"></div>
+        <div class="insight" id="insightSegment"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>买家层级</h2>
+          <span class="card-hint">按购买次数分层</span>
+        </div>
+        <div class="chart chart-md" id="chartBuyerLevel"></div>
+        <div class="insight" id="insightBuyerLevel"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>时段概览</h2>
+          <span class="card-hint">24 小时行为规模</span>
+        </div>
+        <div class="chart chart-md" id="chartHourMini"></div>
+        <div class="insight" id="insightHourMini"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>24 小时行为趋势</h2>
+        <span class="card-hint">PV / 购买次数 / 购买转化率（北京时间）</span>
+      </div>
+      <div class="chart" id="chartHour"></div>
+      <div class="insight" id="insightHour"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>用户分层明细</h2>
+        <span class="card-hint">用户数、占比与人均行为</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table" id="segmentTable">
+          <thead><tr><th>分层</th><th>用户数</th><th>用户占比</th><th>购买用户数</th><th>人均行为次数</th><th>人均购买次数</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>数据来源：阿里天池《淘宝移动端用户行为数据集》（tianchi_mobile_recommend_train_user，2014-11-18 ~ 2014-12-18）</span>
+    <span id="footerMeta">--</span>
+  </footer>
+</main>
+
+<script src="assets/echarts.min.js"></script>
+<script src="data/bundle.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

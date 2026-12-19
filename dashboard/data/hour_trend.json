@@ -1,0 +1,218 @@
+[
+  {
+    "hour_key": 0,
+    "pv_cnt": 487341,
+    "buy_cnt": 4845,
+    "uv": 5786,
+    "buyer_uv": 1601,
+    "pv_share": 0.0422,
+    "conversion_rate": 0.2767
+  },
+  {
+    "hour_key": 1,
+    "pv_cnt": 252991,
+    "buy_cnt": 1703,
+    "uv": 3780,
+    "buyer_uv": 685,
+    "pv_share": 0.0219,
+    "conversion_rate": 0.1812
+  },
+  {
+    "hour_key": 2,
+    "pv_cnt": 139139,
+    "buy_cnt": 806,
+    "uv": 2532,
+    "buyer_uv": 348,
+    "pv_share": 0.012,
+    "conversion_rate": 0.1374
+  },
+  {
+    "hour_key": 3,
+    "pv_cnt": 93250,
+    "buy_cnt": 504,
+    "uv": 1937,
+    "buyer_uv": 199,
+    "pv_share": 0.0081,
+    "conversion_rate": 0.1027
+  },
+  {
+    "hour_key": 4,
+    "pv_cnt": 75832,
+    "buy_cnt": 397,
+    "uv": 1765,
+    "buyer_uv": 174,
+    "pv_share": 0.0066,
+    "conversion_rate": 0.0986
+  },
+  {
+    "hour_key": 5,
+    "pv_cnt": 83545,
+    "buy_cnt": 476,
+    "uv": 2030,
+    "buyer_uv": 206,
+    "pv_share": 0.0072,
+    "conversion_rate": 0.1015
+  },
+  {
+    "hour_key": 6,
+    "pv_cnt": 150356,
+    "buy_cnt": 1023,
+    "uv": 3564,
+    "buyer_uv": 458,
+    "pv_share": 0.013,
+    "conversion_rate": 0.1285
+  },
+  {
+    "hour_key": 7,
+    "pv_cnt": 272470,
+    "buy_cnt": 1938,
+    "uv": 5722,
+    "buyer_uv": 968,
+    "pv_share": 0.0236,
+    "conversion_rate": 0.1692
+  },
+  {
+    "hour_key": 8,
+    "pv_cnt": 374701,
+    "buy_cnt": 3586,
+    "uv": 7108,
+    "buyer_uv": 1580,
+    "pv_share": 0.0324,
+    "conversion_rate": 0.2223
+  },
+  {
+    "hour_key": 9,
+    "pv_cnt": 456781,
+    "buy_cnt": 5707,
+    "uv": 7734,
+    "buyer_uv": 2213,
+    "pv_share": 0.0395,
+    "conversion_rate": 0.2861
+  },
+  {
+    "hour_key": 10,
+    "pv_cnt": 515960,
+    "buy_cnt": 7317,
+    "uv": 8139,
+    "buyer_uv": 2796,
+    "pv_share": 0.0447,
+    "conversion_rate": 0.3435
+  },
+  {
+    "hour_key": 11,
+    "pv_cnt": 493679,
+    "buy_cnt": 7086,
+    "uv": 8239,
+    "buyer_uv": 2765,
+    "pv_share": 0.0427,
+    "conversion_rate": 0.3356
+  },
+  {
+    "hour_key": 12,
+    "pv_cnt": 500036,
+    "buy_cnt": 6956,
+    "uv": 8314,
+    "buyer_uv": 2750,
+    "pv_share": 0.0433,
+    "conversion_rate": 0.3308
+  },
+  {
+    "hour_key": 13,
+    "pv_cnt": 561513,
+    "buy_cnt": 7717,
+    "uv": 8352,
+    "buyer_uv": 2889,
+    "pv_share": 0.0486,
+    "conversion_rate": 0.3459
+  },
+  {
+    "hour_key": 14,
+    "pv_cnt": 558246,
+    "buy_cnt": 7207,
+    "uv": 8255,
+    "buyer_uv": 2754,
+    "pv_share": 0.0483,
+    "conversion_rate": 0.3336
+  },
+  {
+    "hour_key": 15,
+    "pv_cnt": 562238,
+    "buy_cnt": 7312,
+    "uv": 8257,
+    "buyer_uv": 2858,
+    "pv_share": 0.0487,
+    "conversion_rate": 0.3461
+  },
+  {
+    "hour_key": 16,
+    "pv_cnt": 541846,
+    "buy_cnt": 6930,
+    "uv": 8320,
+    "buyer_uv": 2702,
+    "pv_share": 0.0469,
+    "conversion_rate": 0.3248
+  },
+  {
+    "hour_key": 17,
+    "pv_cnt": 476369,
+    "buy_cnt": 5298,
+    "uv": 8228,
+    "buyer_uv": 2346,
+    "pv_share": 0.0412,
+    "conversion_rate": 0.2851
+  },
+  {
+    "hour_key": 18,
+    "pv_cnt": 517078,
+    "buy_cnt": 5140,
+    "uv": 8278,
+    "buyer_uv": 2262,
+    "pv_share": 0.0448,
+    "conversion_rate": 0.2733
+  },
+  {
+    "hour_key": 19,
+    "pv_cnt": 696035,
+    "buy_cnt": 6352,
+    "uv": 8538,
+    "buyer_uv": 2670,
+    "pv_share": 0.0603,
+    "conversion_rate": 0.3127
+  },
+  {
+    "hour_key": 20,
+    "pv_cnt": 885669,
+    "buy_cnt": 7872,
+    "uv": 8780,
+    "buyer_uv": 3131,
+    "pv_share": 0.0767,
+    "conversion_rate": 0.3566
+  },
+  {
+    "hour_key": 21,
+    "pv_cnt": 1030483,
+    "buy_cnt": 8829,
+    "uv": 8866,
+    "buyer_uv": 3338,
+    "pv_share": 0.0892,
+    "conversion_rate": 0.3765
+  },
+  {
+    "hour_key": 22,
+    "pv_cnt": 1027269,
+    "buy_cnt": 8845,
+    "uv": 8599,
+    "buyer_uv": 3069,
+    "pv_share": 0.0889,
+    "conversion_rate": 0.3569
+  },
+  {
+    "hour_key": 23,
+    "pv_cnt": 797754,
+    "buy_cnt": 6359,
+    "uv": 7484,
+    "buyer_uv": 2266,
+    "pv_share": 0.0691,
+    "conversion_rate": 0.3028
+  }
+]

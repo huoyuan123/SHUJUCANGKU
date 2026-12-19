@@ -1,0 +1,52 @@
+[
+  {
+    "segment_code": "A",
+    "segment_name": "高价值买家",
+    "user_cnt": 2442,
+    "user_ratio": 0.2442,
+    "buyer_cnt": 2442,
+    "avg_behavior": 2329.4,
+    "avg_buy": 24.64,
+    "segment_order": 1
+  },
+  {
+    "segment_code": "B",
+    "segment_name": "潜力买家",
+    "user_cnt": 1186,
+    "user_ratio": 0.1186,
+    "buyer_cnt": 1186,
+    "avg_behavior": 1327.84,
+    "avg_buy": 4.23,
+    "segment_order": 2
+  },
+  {
+    "segment_code": "C",
+    "segment_name": "一般买家",
+    "user_cnt": 3297,
+    "user_ratio": 0.3297,
+    "buyer_cnt": 3297,
+    "avg_behavior": 458.58,
+    "avg_buy": 5.14,
+    "segment_order": 3
+  },
+  {
+    "segment_code": "D",
+    "segment_name": "流失风险买家",
+    "user_cnt": 1961,
+    "user_ratio": 0.1961,
+    "buyer_cnt": 1961,
+    "avg_behavior": 1521.62,
+    "avg_buy": 19.42,
+    "segment_order": 4
+  },
+  {
+    "segment_code": "E",
+    "segment_name": "浏览未购",
+    "user_cnt": 1114,
+    "user_ratio": 0.1114,
+    "buyer_cnt": 0,
+    "avg_behavior": 446.93,
+    "avg_buy": 0.0,
+    "segment_order": 5
+  }
+]

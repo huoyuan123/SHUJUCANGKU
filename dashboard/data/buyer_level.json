@@ -1,0 +1,30 @@
+[
+  {
+    "buyer_level": "未购买",
+    "level_order": 1,
+    "user_cnt": 1114,
+    "user_ratio": 0.1114,
+    "avg_buy": 0.0
+  },
+  {
+    "buyer_level": "低频买家",
+    "level_order": 2,
+    "user_cnt": 1411,
+    "user_ratio": 0.1411,
+    "avg_buy": 1.48
+  },
+  {
+    "buyer_level": "中频买家",
+    "level_order": 3,
+    "user_cnt": 1707,
+    "user_ratio": 0.1707,
+    "avg_buy": 3.92
+  },
+  {
+    "buyer_level": "高频买家",
+    "level_order": 4,
+    "user_cnt": 5768,
+    "user_ratio": 0.5768,
+    "avg_buy": 19.32
+  }
+]

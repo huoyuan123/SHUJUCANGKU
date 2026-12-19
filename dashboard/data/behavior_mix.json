@@ -1,0 +1,30 @@
+[
+  {
+    "behavior_code": "buy",
+    "behavior_name": "购买",
+    "behavior_cnt": 120205,
+    "ratio": 0.0098,
+    "user_cnt": 8886
+  },
+  {
+    "behavior_code": "cart",
+    "behavior_name": "加购",
+    "behavior_cnt": 343564,
+    "ratio": 0.028,
+    "user_cnt": 8614
+  },
+  {
+    "behavior_code": "fav",
+    "behavior_name": "收藏",
+    "behavior_cnt": 242556,
+    "ratio": 0.0198,
+    "user_cnt": 6730
+  },
+  {
+    "behavior_code": "pv",
+    "behavior_name": "浏览",
+    "behavior_cnt": 11550581,
+    "ratio": 0.9424,
+    "user_cnt": 10000
+  }
+]

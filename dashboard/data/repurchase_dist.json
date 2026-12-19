@@ -1,0 +1,32 @@
+[
+  {
+    "buy_cnt_bucket": "1 次",
+    "bucket_order": 1,
+    "user_cnt": 738
+  },
+  {
+    "buy_cnt_bucket": "2 次",
+    "bucket_order": 2,
+    "user_cnt": 673
+  },
+  {
+    "buy_cnt_bucket": "3 次",
+    "bucket_order": 3,
+    "user_cnt": 636
+  },
+  {
+    "buy_cnt_bucket": "4-5 次",
+    "bucket_order": 4,
+    "user_cnt": 1071
+  },
+  {
+    "buy_cnt_bucket": "6-9 次",
+    "bucket_order": 5,
+    "user_cnt": 1729
+  },
+  {
+    "buy_cnt_bucket": "10 次及以上",
+    "bucket_order": 6,
+    "user_cnt": 4039
+  }
+]

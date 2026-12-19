@@ -1,0 +1,144 @@
+{
+  "paras": [
+    {
+      "i": 0,
+      "style": "Heading 1",
+      "text": "***数仓系统的设计与实现",
+      "align": "CENTER (1)"
+    },
+    {
+      "i": 1,
+      "style": "Normal",
+      "text": "",
+      "align": "None"
+    },
+    {
+      "i": 2,
+      "style": "Normal",
+      "text": "",
+      "align": "None"
+    },
+    {
+      "i": 3,
+      "style": "Normal",
+      "text": "",
+      "align": "None"
+    },
+    {
+      "i": 4,
+      "style": "Normal",
+      "text": "",
+      "align": "None"
+    },
+    {
+      "i": 5,
+      "style": "Heading 2",
+      "text": "1.项目背景",
+      "align": "None"
+    },
+    {
+      "i": 6,
+      "style": "Heading 2",
+      "text": "2.需求分析",
+      "align": "None"
+    },
+    {
+      "i": 7,
+      "style": "Heading 2",
+      "text": "3.概念设计",
+      "align": "None"
+    },
+    {
+      "i": 8,
+      "style": "Heading 2",
+      "text": "4.逻辑设计",
+      "align": "None"
+    },
+    {
+      "i": 9,
+      "style": "Heading 2",
+      "text": "5.物理设计",
+      "align": "None"
+    },
+    {
+      "i": 10,
+      "style": "Heading 2",
+      "text": "6.系统实现",
+      "align": "None"
+    },
+    {
+      "i": 11,
+      "style": "Heading 3",
+      "text": "6.1开发工具和部署平台",
+      "align": "None"
+    },
+    {
+      "i": 12,
+      "style": "Heading 3",
+      "text": "6.2 数据来源",
+      "align": "None"
+    },
+    {
+      "i": 13,
+      "style": "Heading 3",
+      "text": "6.3 ETL",
+      "align": "None"
+    },
+    {
+      "i": 14,
+      "style": "Heading 3",
+      "text": "6.4 数据分层",
+      "align": "None"
+    },
+    {
+      "i": 15,
+      "style": "Heading 3",
+      "text": "6.5 KPI",
+      "align": "None"
+    },
+    {
+      "i": 16,
+      "style": "Heading 2",
+      "text": "7.多维分析与可视化",
+      "align": "None"
+    },
+    {
+      "i": 17,
+      "style": "Heading 2",
+      "text": "8.结语",
+      "align": "None"
+    }
+  ],
+  "table": [
+    [
+      "小组成员",
+      "分工"
+    ],
+    [
+      "A(姓名，学号)",
+      ""
+    ],
+    [
+      "B(姓名，学号)",
+      ""
+    ],
+    [
+      "C(姓名，学号)",
+      ""
+    ],
+    [
+      "D(姓名，学号)",
+      ""
+    ]
+  ],
+  "page": {
+    "w": 7560310,
+    "h": 10692130,
+    "margins": [
+      1143000,
+      1143000,
+      914400,
+      914400
+    ]
+  }
+}
