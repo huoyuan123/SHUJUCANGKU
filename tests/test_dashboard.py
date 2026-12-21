@@ -61,6 +61,43 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("12 张表", text)
         self.assertIn("17 张", text)
 
+    def test_layer_filters_show_sorted_rows_and_all_labels(self):
+        for key, count in [("ODS", 2), ("DWD", 7), ("DWS", 12), ("ADS", 17), ("all", 6)]:
+            self.page.locator(f'[data-layer="{key}"]').click()
+            chart = self.page.locator("#chartLayers").evaluate("""el => {
+                const plot = echarts.getInstanceByDom(el);
+                const o = plot.getOption();
+                return [o.yAxis[0].data, o.yAxis[0].axisLabel.interval,
+                        o.series[0].data.map(d => d.value), plot.getHeight()];
+            }""")
+            labels, interval, values, height = chart
+            self.assertEqual(len(labels), count)
+            self.assertEqual(interval, 0)
+            self.assertEqual(values, sorted(values, reverse=True))
+            self.assertGreaterEqual(height, count * 32)
+            if key != "all":
+                self.assertTrue(all(label.startswith(key + " · ") for label in labels))
+                self.assertIn(key, self.page.locator("#insightLayers").inner_text())
+
+    def test_buyer_ring_tracks_selected_period(self):
+        self.view("user")
+        for total in [10000, 7720]:
+            if total == 7720:
+                self.select_range("2014-12-12", "2014-12-12")
+            self.page.wait_for_function("""expected => {
+                const el = document.getElementById("chartBuyerLevel");
+                return echarts.getInstanceByDom(el).getOption().title[0].text === expected;
+            }""", arg=f"{total:,}", timeout=3000)
+            ring = self.page.locator("#chartBuyerLevel").evaluate("""el => {
+                const s = echarts.getInstanceByDom(el).getOption().series[0];
+                return [s.radius, s.roseType, s.data.map(d => d.value)];
+            }""")
+            self.assertNotEqual(ring[0][0], "0%")
+            self.assertFalse(ring[1])
+            self.assertEqual(sum(ring[2]), total)
+            self.assertEqual(self.page.locator("#buyerLegend b").all_text_contents(),
+                             [f"{n:,}" for n in ring[2]])
+
     def test_all_six_pages_render(self):
         for view in ["overview", "dashboard", "funnel", "retention", "product", "user"]:
             with self.subTest(view=view):

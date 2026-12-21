@@ -123,9 +123,12 @@
     <div class="card">
       <div class="card-head">
         <h2>分层表规模</h2>
-        <span class="card-hint">各层核心表行数</span>
+        <span class="card-hint">行数（对数刻度）</span>
       </div>
-      <div class="chart chart-sm" id="chartLayers"></div>
+      <div id="layerFilters" role="group" aria-label="选择数据层"></div>
+      <div class="layer-scroll">
+        <div class="chart" id="chartLayers"></div>
+      </div>
       <div class="insight" id="insightLayers"></div>
     </div>
   </section>
@@ -300,7 +303,8 @@
           <h2>买家层级</h2>
           <span class="card-hint">按购买次数分层</span>
         </div>
-        <div class="chart chart-md" id="chartBuyerLevel"></div>
+        <div class="chart" id="chartBuyerLevel"></div>
+        <div id="buyerLegend"></div>
         <div class="insight" id="insightBuyerLevel"></div>
       </div>
       <div class="card">

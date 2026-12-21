@@ -339,6 +339,42 @@
   }
 
   /* ====================== 概览 ====================== */
+  function renderLayerBars(rows) {
+    const colors = { ODS: "#16c5d8", DWD: "#3b82f6", DWS: "#7c6cf6", ADS: "#f59e0b" };
+    const bars = rows.slice().sort((a, b) => b.rows - a.rows);
+    $("#chartLayers").style.height = (bars.length * 32 + 52) + "px";
+    const plot = chart("chartLayers");
+    plot.resize();
+    plot.setOption({
+      grid: { left: 208, right: 88, top: 8, bottom: 44 },
+      tooltip: {
+        ...tooltipBase(), confine: true, axisPointer: { type: "shadow" },
+        formatter: ([point]) => {
+          const row = bars[point.dataIndex];
+          return `${row.layer} 层 · ${row.table}<br/>行数：${fmt(row.rows)}`;
+        }
+      },
+      xAxis: {
+        type: "log", min: 1, axisLabel: { ...axisLabelStyle(), formatter: fmtW, hideOverlap: true },
+        splitLine: splitLineStyle()
+      },
+      yAxis: {
+        type: "category", inverse: true,
+        data: bars.map(r => r.layer + " · " + r.table.split(".").pop()),
+        axisLabel: { ...axisLabelStyle(), interval: 0, fontSize: 12, margin: 12 },
+        axisLine: { show: false }, axisTick: { show: false }
+      },
+      series: [{
+        type: "bar", barWidth: 18, barMinHeight: 4,
+        data: bars.map(r => ({
+          value: Number(r.rows),
+          itemStyle: { color: colors[r.layer], borderRadius: [0, 6, 6, 0] }
+        })),
+        label: { show: true, position: "right", distance: 8, formatter: p => fmtW(p.value), color: "#425570", fontSize: 12 }
+      }]
+    }, { notMerge: true });
+  }
+
   function renderOverview() {
     const layers = D.layer_counts || [];
     const byLayer = { ODS: [], DWD: [], DWS: [], ADS: [] };
@@ -371,36 +407,39 @@
       <tr><td>${k.kpi_name}</td><td class="num"><b>${k.kpi_value}</b> <span style="color:#8c9bb0">${k.unit || ""}</span></td>
       <td style="color:#6b7a90">${k.definition}</td></tr>`).join("");
 
-    const ordered = ["ODS", "DWD", "DWS", "ADS"];
-    const bars = layers.slice().sort((a, b) => {
-      const la = ordered.indexOf(a.layer), lb = ordered.indexOf(b.layer);
-      return la - lb || Number(b.rows) - Number(a.rows);
-    });
-    chart("chartLayers").setOption({
-      grid: baseGrid({ left: 20, right: 70 }),
-      tooltip: { ...tooltipBase(), trigger: "item", formatter: (p) => `${p.name}<br/>行数：${fmt(p.value)}` },
-      xAxis: { type: "log", axisLabel: { ...axisLabelStyle(), formatter: fmtW }, splitLine: splitLineStyle() },
-      yAxis: {
-        type: "category",
-        data: bars.map((r) => `${r.layer} · ${r.table.replace(/^[a-z]+\./, "")}`),
-        axisLabel: { ...axisLabelStyle(), fontSize: 11 },
-        axisLine: { show: false }, axisTick: { show: false }
-      },
-      series: [{
-        type: "bar", data: bars.map((r) => ({
-          value: Number(r.rows),
-          itemStyle: { color: r.layer === "ODS" ? "#16c5d8" : r.layer === "DWD" ? "#3b82f6" : r.layer === "DWS" ? "#7c6cf6" : "#f59e0b", borderRadius: [0, 5, 5, 0] }
-        })),
-        barMaxWidth: 17,
-        label: { show: true, position: "right", formatter: (p) => fmtW(p.value), color: "#5b6b82", fontSize: 11 }
-      }]
-    });
-
+    const coreTables = new Set([
+      "ods.user_behavior_raw", "dwd.fact_user_behavior", "dwd.dim_item",
+      "dws.item_day_agg", "dws.user_day_agg", "ads.overview_daily"
+    ]);
+    const groups = { all: layers.filter(r => coreTables.has(r.table)), ...byLayer };
+    const filters = $("#layerFilters");
+    filters.innerHTML = Object.entries(groups).map(([key, rows]) =>
+      `<button type="button" data-layer="${key}" aria-controls="chartLayers">${key === "all" ? "全部概览" : key + "（" + rows.length + "）"}</button>`
+    ).join("");
     const odsRows = Number(byLayer.ODS.find((r) => r.table === "ods.user_behavior_raw")?.rows || 0);
     const dwdRows = Number(byLayer.DWD.find((r) => r.table.includes("fact"))?.rows || 0);
     const behRows = sumBy(D.overview || [], "behavior_cnt");
-    ins("insightLayers", `ODS 落地 <b>${fmtW(odsRows)}</b> 行，DWD 按用户、商品、类目、行为与小时合并为 <b>${fmtW(dwdRows)}</b> 行。`
-      + `behavior_cnt 保留原始行为次数，合计 <b>${fmtW(behRows)}</b> 次；同小时多次行为不能仅凭字段相同认定为重复上报。`);
+    const overviewInsight = `ODS 落地 <b>${fmtW(odsRows)}</b> 行，DWD 按用户、商品、类目、行为与小时合并为 <b>${fmtW(dwdRows)}</b> 行。`
+      + `behavior_cnt 保留原始行为次数，合计 <b>${fmtW(behRows)}</b> 次；同小时多次行为不能仅凭字段相同认定为重复上报。`;
+    function selectLayer(key) {
+      for (const button of filters.children) {
+        button.setAttribute("aria-pressed", String(button.dataset.layer === key));
+      }
+      const rows = groups[key];
+      renderLayerBars(rows);
+      if (key === "all" || !rows.length) {
+        ins("insightLayers", overviewInsight);
+      } else {
+        const max = Math.max(...rows.map(r => Number(r.rows)));
+        const largest = rows.filter(r => Number(r.rows) === max).map(r => r.table);
+        ins("insightLayers", `${key} 层共 <b>${rows.length} 张表</b>，行数最多的是 ${largest.join("、")}（${fmt(max)} 行）。`);
+      }
+    }
+    filters.onclick = event => {
+      const button = event.target.closest("button");
+      if (button) selectLayer(button.dataset.layer);
+    };
+    selectLayer("all");
   }
 
   /* ====================== 大盘 ====================== */
@@ -862,14 +901,21 @@
     }
 
     const bl = ud ? ud.bl : (D.buyer_level || []);
+    const levelColors = ["#94a3b8", "#16c5d8", "#3b82f6", "#7c6cf6"];
+    $("#buyerLegend").innerHTML = bl.map(r =>
+      `<span style="--level-color:${levelColors[r.level_order - 1]}">${r.buyer_level}<b>${fmt(r.user_cnt)}</b>${pct1(r.user_ratio)}</span>`
+    ).join("");
     chart("chartBuyerLevel").setOption({
-      tooltip: { ...tooltipBase(), trigger: "item", formatter: (p) => `${p.name}<br/>用户数：${fmt(p.value)}<br/>占比：${pct1(p.data.ratio)}` },
-      legend: { bottom: 0, textStyle: { color: "#6b7a90", fontSize: 10 } },
+      title: {
+        text: fmt(sumBy(bl, "user_cnt")), subtext: "用户总数", left: "center", top: "middle",
+        itemGap: 4, textStyle: { color: "#16263c", fontSize: 21 }
+      },
+      tooltip: { ...tooltipBase(), trigger: "item", formatter: p => `${p.name}<br/>用户数：${fmt(p.value)}<br/>占比：${pct(p.data.ratio)}` },
       series: [{
-        type: "pie", radius: ["0%", "62%"], center: ["50%", "44%"], roseType: "radius",
+        type: "pie", radius: ["56%", "92%"], center: ["50%", "50%"],
         itemStyle: { borderColor: "#fff", borderWidth: 2 },
         label: { show: false },
-        data: bl.map((r, i) => ({ name: r.buyer_level, value: r.user_cnt, ratio: r.user_ratio, itemStyle: { color: ["#94a3b8", "#16c5d8", "#3b82f6", "#7c6cf6"][i % 4] } }))
+        data: bl.map(r => ({ name: r.buyer_level, value: r.user_cnt, ratio: r.user_ratio, itemStyle: { color: levelColors[r.level_order - 1] } }))
       }]
     });
     if (bl.length) {
