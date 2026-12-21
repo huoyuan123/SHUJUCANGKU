@@ -7,7 +7,7 @@
     "funnel_overall", "funnel_daily", "retention", "repurchase_summary",
     "repurchase_dist", "activity_dist", "top_items", "category_kpi",
     "category_top_items", "cart_no_buy_items", "hour_trend", "user_segment",
-    "buyer_level", "layer_counts", "quality", "range"
+    "buyer_level", "layer_counts", "quality", "range", "cross_theme"
   ];
 
   const PALETTE = ["#16c5d8", "#3b82f6", "#7c6cf6", "#f59e0b", "#10b981", "#ef4444"];
@@ -982,6 +982,63 @@
   }
 
   /* ====================== 筛选与导航 ====================== */
+  function renderCrossTheme() {
+    const { segments, categories, hours } = D.cross_theme;
+    const filters = $("#segmentFilters");
+    const groups = [...new Set(segments.map(r => r.user_segment))];
+    const selectGroup = name => {
+      for (const button of filters.children) {
+        button.setAttribute("aria-pressed", String(button.textContent === name));
+      }
+      const rows = segments.filter(r => r.user_segment === name);
+      const first = rows[0];
+      const users = D.user_segment.find(r => r.segment_name === name).user_cnt;
+      $("#crossSegments tbody").innerHTML = rows.map(r => `
+        <tr><td>#${r.category_id}</td><td><span class="share" aria-hidden="true"><i style="width:${100 * r.behavior_cnt / first.behavior_cnt}%"></i></span>${fmt(r.behavior_cnt)}</td>
+        <td>${pct(r.behavior_cnt / r.segment_total)}</td>
+        <td>${fmt(r.active_uv)}</td><td>${fmt(r.buy_cnt)}</td></tr>`).join("");
+      ins("crossSummary", `本组共 <b>${fmt(users)}</b> 人，行为次数最多的类目为 <b>#${first.category_id}</b>，覆盖 ${fmt(first.active_uv)} 人（${pct(first.active_uv / users)}）。排名反映互动量，购买次数单独列示。`);
+    };
+    if (!filters.children.length) {
+      for (const name of groups) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = name;
+        button.onclick = () => selectGroup(name);
+        filters.appendChild(button);
+      }
+      if (groups.length) selectGroup(groups[0]);
+    }
+    const benchmark = categories[0];
+    $("#crossBenchmark").textContent = benchmark
+      ? `在浏览量前 100 的类目中，筛选浏览量不低于均值（${fmt(benchmark.avg_pv)}）且购买率低于均值（${pct(benchmark.avg_rate)}）的类目。`
+      : "当前没有同时满足两个条件的类目。";
+    $("#crossCategories tbody").innerHTML = categories.map(r => `
+      <tr><td>#${r.category_id}</td><td>${fmt(r.pv_cnt)}</td><td>${fmt(r.uv)}</td>
+      <td>${fmt(r.buyer_uv)}</td><td>${pct(r.buyer_rate)}</td></tr>`).join("");
+    chart("chartCrossHours").setOption({
+      grid: baseGrid({ left: 4, right: 4, top: 48, bottom: 8 }),
+      legend: { top: 0 },
+      tooltip: { ...tooltipBase(), confine: true, formatter: ([point]) => {
+        const r = hours[point.dataIndex];
+        return `${r.hour_key} 时<br/>浏览量：${fmt(r.pv_cnt)}<br/>买家 / 活跃人数：${fmt(r.buyer_uv)} / ${fmt(r.uv)}<br/>购买率：${pct(r.buyer_rate)}`;
+      }},
+      xAxis: { type: "category", data: hours.map(r => r.hour_key + "时"), axisLabel: axisLabelStyle() },
+      yAxis: [
+        { type: "value", axisLabel: { ...axisLabelStyle(), formatter: fmtW }, splitLine: splitLineStyle() },
+        { type: "value", axisLabel: { ...axisLabelStyle(), formatter: pct1 }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: "浏览量", type: "bar", data: hours.map(r => r.pv_cnt), itemStyle: { color: PALETTE[0] } },
+        { name: "购买率", type: "line", yAxisIndex: 1, data: hours.map(r => r.buyer_rate), color: PALETTE[2] }
+      ]
+    });
+    if (hours.length) {
+      const peak = argMax(hours, "pv_cnt"), best = argMax(hours, "buyer_rate");
+      ins("crossHoursSummary", `<b>${peak.hour_key} 时</b>浏览量最高（${fmt(peak.pv_cnt)} 次），<b>${best.hour_key} 时</b>购买率最高（${pct(best.buyer_rate)}）。`);
+    }
+  }
+
   function setupFilters() {
     const rows = D.overview || [];
     if (!rows.length) return;
@@ -1020,6 +1077,7 @@
   }
 
   const VIEW_TITLES = {
+    cross: ["跨主题分析", "用户与商品、流量与购买表现的全周期对照"],
     overview: ["数仓概览", "分层架构、数据质量与指标口径"],
     dashboard: ["大盘概览", "流量规模、行为构成与每日购买率"],
     funnel: ["行为到达", "区间去重与嵌套到达比例，不要求同商品或行为先后"],
@@ -1032,6 +1090,9 @@
     if (!VIEW_TITLES[v]) v = "overview";
     $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
     $$(".view").forEach((s) => s.classList.toggle("active", s.id === "view-" + v));
+    $(".filters").classList.toggle("hidden", v === "cross");
+    $("#crossPeriod").classList.toggle("hidden", v !== "cross");
+    $("#crossPeriod").textContent = `全周期  ${state.min} 至 ${state.max}`;
     $("#pageTitle").textContent = VIEW_TITLES[v][0];
     $("#pageSub").textContent = VIEW_TITLES[v][1];
     requestAnimationFrame(() => {
@@ -1041,6 +1102,7 @@
       if (v === "retention") renderRetention();
       if (v === "product") renderProduct();
       if (v === "user") renderUser();
+      if (v === "cross") renderCrossTheme();
     });
   }
 

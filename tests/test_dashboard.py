@@ -36,6 +36,7 @@ class DashboardTests(unittest.TestCase):
 
     def view(self, name):
         self.page.locator(f'[data-view="{name}"]').click()
+        self.page.locator(f"#view-{name}").wait_for(state="visible", timeout=5000)
 
     def test_single_day_funnel_uses_selected_day(self):
         self.view("funnel")
@@ -98,11 +99,36 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(self.page.locator("#buyerLegend b").all_text_contents(),
                              [f"{n:,}" for n in ring[2]])
 
-    def test_all_six_pages_render(self):
-        for view in ["overview", "dashboard", "funnel", "retention", "product", "user"]:
+    def test_cross_theme_uses_full_period_and_preserves_date_selection(self):
+        self.view("dashboard")
+        self.select_range("2014-12-12", "2014-12-12")
+        self.view("cross")
+        rows = self.page.locator("#crossSegments tbody tr")
+        rows.first.wait_for()
+        self.assertFalse(self.page.locator("#dateFrom").is_visible())
+        self.assertIn("2014-11-18 至 2014-12-18", self.page.locator("#crossPeriod").inner_text())
+        self.assertEqual(self.page.locator("#segmentFilters button").count(), 5)
+        self.assertIn("#1863", rows.first.inner_text())
+        self.page.locator("#segmentFilters button", has_text="浏览未购").click()
+        self.assertEqual(rows.count(), 3)
+        self.assertIn("#5894", rows.first.inner_text())
+        self.assertEqual(self.page.locator("#crossSegments td:last-child").all_text_contents(), ["0"] * 3)
+        categories = self.page.locator("#crossCategories tbody tr")
+        self.assertEqual(categories.count(), 10)
+        self.assertIn("#10533", categories.first.inner_text())
+        self.assertIn("3.70%", categories.first.inner_text())
+        self.assertIn("37.65%", self.page.locator("#crossHoursSummary").inner_text())
+        self.view("dashboard")
+        for name in ("dateFrom", "dateTo"):
+            field = self.page.locator("#" + name)
+            self.assertTrue(field.is_visible())
+            self.assertEqual(field.input_value(), "2014-12-12")
+
+    def test_all_seven_pages_render(self):
+        for view in ["overview", "dashboard", "funnel", "retention", "product", "user", "cross"]:
             with self.subTest(view=view):
                 self.view(view)
-                self.assertGreater(self.page.locator(f"#view-{view} canvas").count(), 0)
+                self.page.locator(f"#view-{view} canvas").first.wait_for(timeout=5000)
 
 
 if __name__ == "__main__":

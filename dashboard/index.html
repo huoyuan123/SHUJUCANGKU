@@ -34,6 +34,9 @@
     <button class="nav-item" data-view="user">
       <span class="nav-ico">◉</span><span>用户时段</span>
     </button>
+    <button class="nav-item" data-view="cross">
+      <span class="nav-ico">⊞</span><span>跨主题分析</span>
+    </button>
   </nav>
   <div class="sidebar-foot">
     <div class="foot-label">数据周期</div>
@@ -48,6 +51,7 @@
       <h1 id="pageTitle">数仓概览</h1>
       <p id="pageSub">分层架构、数据质量与指标口径</p>
     </div>
+    <span id="crossPeriod" class="badge hidden"></span>
     <div class="filters">
       <label class="filter-label">开始日期
         <input type="date" id="dateFrom">
@@ -125,7 +129,7 @@
         <h2>分层表规模</h2>
         <span class="card-hint">行数（对数刻度）</span>
       </div>
-      <div id="layerFilters" role="group" aria-label="选择数据层"></div>
+      <div id="layerFilters" class="chart-filters" role="group" aria-label="选择数据层"></div>
       <div class="layer-scroll">
         <div class="chart" id="chartLayers"></div>
       </div>
@@ -336,6 +340,41 @@
         </table>
       </div>
     </div>
+  </section>
+
+  <section class="view" id="view-cross">
+    <div class="card">
+      <div class="card-head">
+        <h2>不同人群最常互动的三个类目</h2>
+        <span class="card-hint">按浏览、收藏、加购和购买的总次数排名</span>
+      </div>
+      <div id="segmentFilters" class="chart-filters" role="group" aria-label="选择用户分层"></div>
+      <div class="table-wrap">
+        <table class="table" id="crossSegments">
+          <thead><tr><th>类目</th><th>行为次数</th><th>占本组行为总量</th><th>活跃人数</th><th>购买次数</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="insight" id="crossSummary" aria-live="polite"></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head"><h2>高浏览量、低购买率的类目</h2><span class="card-hint">按购买率从低到高，最多 10 个</span></div>
+        <p class="card-hint" id="crossBenchmark"></p>
+        <div class="table-wrap">
+          <table class="table" id="crossCategories">
+            <thead><tr><th>类目</th><th>浏览量</th><th>活跃人数</th><th>买家人数</th><th>购买率</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>各时段流量与购买率</h2><span class="card-hint">北京时间</span></div>
+        <div class="chart" id="chartCrossHours"></div>
+        <div class="insight" id="crossHoursSummary"></div>
+      </div>
+    </div>
+    <p class="card-hint">本页使用全周期画像。人群选择只更新上方榜单。下方购买率按各类目或各小时的去重买家人数除以活跃人数计算。</p>
   </section>
 
   <footer class="footer">

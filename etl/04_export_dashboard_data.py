@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pyodbc
 
-from config import DASHBOARD_DATA_DIR, LOG_DIR, ODBC_CONN_STR, PROFILE_JSON
+from config import DASHBOARD_DATA_DIR, LOG_DIR, ODBC_CONN_STR, PROFILE_JSON, SQL_DIR
 
 
 def to_jsonable(v):
@@ -158,6 +158,24 @@ def build_range_data(cn) -> dict:
     }
 
 
+def build_cross_theme(cn) -> dict:
+    """与 SSMS 共用同一个只读查询，避免把榜单截断到看板的候选表。"""
+    sql = (SQL_DIR / "50_subject_analysis_examples.sql").read_text(encoding="utf-8-sig")
+    result = {}
+    cur = cn.execute(sql)
+    try:
+        for key in ("segments", "categories", "hours"):
+            if key != "segments" and not cur.nextset():
+                raise ValueError(f"跨主题分析缺少结果集 {key}")
+            columns = [column[0] for column in cur.description]
+            result[key] = [dict(zip(columns, map(to_jsonable, row))) for row in cur]
+        if cur.nextset():
+            raise ValueError("跨主题 SQL 返回了额外结果集")
+    finally:
+        cur.close()
+    return result
+
+
 def write_bundle() -> None:
     p = DASHBOARD_DATA_DIR / "bundle.js"
     payload = json.dumps(BUNDLE, ensure_ascii=False, separators=(",", ":"))
@@ -189,6 +207,7 @@ def main() -> None:
             cn, "SELECT * FROM ads.buyer_level_dist ORDER BY level_order"))
         write("kpi_dict", fetch_dicts(cn, "SELECT * FROM ads.kpi_dict ORDER BY kpi_code"))
         write_compact("range", build_range_data(cn))
+        write("cross_theme", build_cross_theme(cn))
 
         layer_counts = fetch_dicts(cn, """
             SELECT UPPER(s.name) AS layer, s.name + '.' + t.name AS [table], SUM(p.rows) AS rows

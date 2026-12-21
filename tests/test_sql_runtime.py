@@ -11,6 +11,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @unittest.skipUnless(os.environ.get("DW_TEST_SQL") == "1", "set DW_TEST_SQL=1 for local SQL Server checks")
 class SqlRuntimeTests(unittest.TestCase):
+    def test_cross_theme_matches_exported_snapshot(self):
+        probe = """
+import importlib, json
+from pathlib import Path
+from contextlib import closing
+
+export = importlib.import_module("04_export_dashboard_data")
+with closing(export.pyodbc.connect(export.ODBC_CONN_STR, autocommit=True)) as cn:
+    data = export.build_cross_theme(cn)
+snapshot = Path("../dashboard/data/cross_theme.json")
+assert data == json.loads(snapshot.read_text(encoding="utf8"))
+assert sum(row["segment_total"] for row in data["segments"] if row["rn"] == 1) == 12256906
+assert [row["hour_key"] for row in data["hours"]] == list(range(24))
+"""
+        subprocess.run([sys.executable, "-c", probe], cwd=ROOT / "etl", check=True, timeout=90)
+
     def test_missing_source_audit_is_reported_before_sql_queries(self):
         with tempfile.TemporaryDirectory() as temp:
             result = subprocess.run(
