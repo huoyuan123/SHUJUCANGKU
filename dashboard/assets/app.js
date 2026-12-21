@@ -296,12 +296,19 @@
   }
 
   async function loadData() {
-    if (window.DW_DATA) return window.DW_DATA;
-    const entries = await Promise.all(DATA_FILES.map(async (n) => {
-      const r = await fetch(`data/${n}.json`);
-      return [n, await r.json()];
+    const data = window.DW_DATA || {};
+    const missing = DATA_FILES.filter(name => !data[name]);
+    await Promise.all(missing.map(async name => {
+      try {
+        const response = await fetch(`data/${name}.json`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+        data[name] = await response.json();
+      } catch (error) {
+        if (name !== "cross_theme") throw error;
+        console.warn("跨主题数据加载失败", error);
+      }
     }));
-    return Object.fromEntries(entries);
+    return data;
   }
 
   function chart(id) {
@@ -983,7 +990,13 @@
 
   /* ====================== 筛选与导航 ====================== */
   function renderCrossTheme() {
-    const { segments, categories, hours } = D.cross_theme;
+    const { segments, categories, hours } = D.cross_theme || {};
+    if (!segments?.length || !Array.isArray(categories) || !hours?.length) {
+      const error = $("#crossError");
+      error.textContent = "跨主题数据未加载完整。请按 Ctrl + F5 刷新，或检查 dashboard/data 下的 bundle.js 和 cross_theme.json。";
+      for (const child of $("#view-cross").children) child.classList.toggle("hidden", child !== error);
+      return;
+    }
     const filters = $("#segmentFilters");
     const groups = [...new Set(segments.map(r => r.user_segment))];
     const selectGroup = name => {

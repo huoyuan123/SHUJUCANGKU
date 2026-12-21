@@ -124,6 +124,30 @@ class DashboardTests(unittest.TestCase):
             self.assertTrue(field.is_visible())
             self.assertEqual(field.input_value(), "2014-12-12")
 
+    def test_cross_theme_recovers_from_cached_bundle_on_direct_navigation(self):
+        root = ROOT / "dashboard"
+
+        def serve(route):
+            name = route.request.url.split("dashboard.test/")[1].split("?")[0] or "index.html"
+            if name == "data/bundle.js":
+                script = (root / name).read_text("utf8")
+                route.fulfill(content_type="application/javascript",
+                              body=script + "\ndelete window.DW_DATA.cross_theme;")
+            else:
+                route.fulfill(path=root / name)
+
+        self.page.route("http://dashboard.test/**", serve)
+        self.page.goto("http://dashboard.test/#cross")
+        self.page.locator("#crossSegments tbody tr").first.wait_for(timeout=5000)
+        self.assertEqual(self.page.locator("#segmentFilters button").count(), 5)
+        self.assertEqual(self.page.locator("#crossCategories tbody tr").count(), 10)
+        self.assertIn("37.65%", self.page.locator("#crossHoursSummary").inner_text())
+        self.page.route("**/cross_theme.json", lambda route: route.fulfill(status=404))
+        self.page.reload()
+        self.page.locator("#crossError").wait_for(timeout=5000)
+        self.view("dashboard")
+        self.page.locator("#view-dashboard canvas").first.wait_for(timeout=5000)
+
     def test_all_seven_pages_render(self):
         for view in ["overview", "dashboard", "funnel", "retention", "product", "user", "cross"]:
             with self.subTest(view=view):
