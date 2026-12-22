@@ -131,6 +131,25 @@ button { font-family: inherit; }
 .card-hint { font-size: 11px; color: var(--muted); }
 .chart { width: 100%; height: 320px; }
 .chart-sm { height: 250px; }
+.chart-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.chart-filters button {
+  font: inherit; font-size: 12px; padding: 7px 12px; cursor: pointer;
+  border-radius: 7px; border: 1px solid var(--line); background: white; color: var(--muted);
+}
+.chart-filters button:hover { border-color: var(--blue); color: var(--blue); }
+.chart-filters button[aria-pressed="true"] { background: var(--navy-2); color: white; }
+.layer-scroll { overflow-x: auto; }
+#chartLayers { min-width: 610px; }
+#chartBuyerLevel { height: 196px; }
+#buyerLegend {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr));
+  max-width: 390px; margin: 6px auto 0; gap: 8px 10px; font-size: 12px;
+}
+#buyerLegend span { display: flex; align-items: center; gap: 5px; color: var(--muted); }
+#buyerLegend span::before {
+  content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--level-color);
+}
+#buyerLegend b { margin-left: auto; color: var(--ink); }
 .chart-md { height: 260px; }
 .chart-lg { height: 400px; }
 
@@ -265,4 +284,21 @@ button { font-family: inherit; }
   .main { margin-left: 0; padding: 16px; }
   .grid-2, .grid-3, .grid-4, .grid-6, .grid-2-1 { grid-template-columns: 1fr; }
   .topbar { flex-direction: column; align-items: flex-start; }
+}
+
+/* 跨主题分析 */
+#view-cross > .card { margin-bottom: 16px; }
+#view-cross .table-wrap { max-height: none; }
+#view-cross .table { white-space: nowrap; }
+#view-cross .table :is(th, td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+#view-cross .table td:first-child { font-weight: 600; color: var(--navy-2); }
+#crossSegments td { padding-block: 12px; }
+#crossSegments .share { display: inline-block; width: min(48%, 150px); height: 6px; background: var(--bg); margin-right: 10px; vertical-align: middle; }
+#crossSegments .share i { display: block; background: var(--blue); height: 100%; }
+#crossCategories td:last-child { color: #b45309; }
+#crossBenchmark { line-height: 1.7; }
+#crossPeriod { white-space: normal; }
+@media (max-width: 1150px) {
+  #view-cross .grid { grid-template-columns: 1fr; }
+  #crossSegments .share { display: none; }
 }

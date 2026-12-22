@@ -15,13 +15,20 @@ DATABASE = os.environ.get("DW_DATABASE", "taobao_dw")
 
 RAW_ZIP = DATA_DIR / "taobao_behavior_sample.zip"
 RAW_CSV = DATA_DIR / "UserBehavior_raw.csv"
-PROFILE_JSON = DATA_DIR / "data_profile.json"
+PROFILE_JSON = Path(os.environ.get("DW_PROFILE_PATH", str(DATA_DIR / "data_profile.json")))
 
 ODBC_DRIVER = os.environ.get("DW_ODBC_DRIVER", "ODBC Driver 17 for SQL Server")
-ODBC_CONN_STR = (
-    f"DRIVER={{{ODBC_DRIVER}}};SERVER={SERVER};DATABASE={DATABASE};"
-    "Trusted_Connection=yes;TrustServerCertificate=yes;"
-)
+
+
+def connection_string(database: str | None = None) -> str:
+    def value(text: str) -> str:
+        return "{" + text.replace("}", "}}") + "}"
+    return (f"DRIVER={value(ODBC_DRIVER)};SERVER={value(SERVER)};"
+            f"DATABASE={value(database or DATABASE)};"
+            "Trusted_Connection=yes;TrustServerCertificate=yes;")
+
+
+ODBC_CONN_STR = connection_string()
 
 for d in (DATA_DIR, LOG_DIR, DASHBOARD_DATA_DIR):
     d.mkdir(parents=True, exist_ok=True)

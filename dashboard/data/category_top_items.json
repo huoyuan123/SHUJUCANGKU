@@ -371,19 +371,19 @@
   {
     "category_id": 11279,
     "item_rank": 2,
-    "item_id": 159919441,
+    "item_id": 209949807,
     "pv_cnt": 47,
     "buy_cnt": 5,
-    "buyer_uv": 3,
+    "buyer_uv": 4,
     "conversion_rate": 0.1064
   },
   {
     "category_id": 11279,
     "item_rank": 3,
-    "item_id": 209949807,
+    "item_id": 159919441,
     "pv_cnt": 47,
     "buy_cnt": 5,
-    "buyer_uv": 4,
+    "buyer_uv": 3,
     "conversion_rate": 0.1064
   },
   {

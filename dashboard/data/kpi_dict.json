@@ -1,10 +1,10 @@
 [
   {
     "kpi_code": "avg_retention",
-    "kpi_name": "平均次日留存率",
-    "kpi_value": "0.7974",
+    "kpi_name": "加权次日留存率",
+    "kpi_value": "0.7975",
     "unit": "比例",
-    "definition": "各日次日留存率的平均值（不含最后一天）"
+    "definition": "各观察日次日回访人数合计 / 当日活跃人数合计；末日无次日数据不纳入"
   },
   {
     "kpi_code": "buy_total",
@@ -74,7 +74,7 @@
     "kpi_name": "行为总次数",
     "kpi_value": "12256906",
     "unit": "次",
-    "definition": "pv/fav/cart/buy 四类行为记录数合计（含重复日志合并计数）"
+    "definition": "pv/fav/cart/buy 原始日志次数合计；同小时多次行为保留计数"
   },
   {
     "kpi_code": "uv_total",

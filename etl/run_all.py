@@ -40,16 +40,7 @@ def run_sql(name: str) -> None:
 
 
 def run_init_sql() -> None:
-    t0 = time.time()
-    log("初始化数据库与分层 Schema")
-    p = subprocess.run(
-        ["sqlcmd", "-S", "localhost", "-E", "-b", "-i", str(PROJECT_ROOT / "sql" / "00_init_database.sql")],
-        capture_output=True, text=True, encoding="mbcs", errors="replace",
-    )
-    if p.returncode != 0:
-        log(p.stdout or "")
-        raise SystemExit("数据库初始化失败")
-    log(f"完成 00_init_database.sql（{time.time()-t0:.1f}s）")
+    run_py("etl/run_sql_file.py", ["--initial-database", "master", "sql/00_init_database.sql"])
 
 
 def main() -> None:
@@ -58,8 +49,8 @@ def main() -> None:
     log("淘宝用户行为离线数仓 ETL 开始")
     log("=" * 60)
 
-    if not RAW_ZIP.exists():
-        run_py("etl/00_download_data.py")
+    # Existing files are verified too; an HTML response must never become input.
+    run_py("etl/00_download_data.py")
     run_py("etl/01_prepare_data.py")
 
     run_init_sql()

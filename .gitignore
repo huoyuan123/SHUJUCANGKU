@@ -1,13 +1,23 @@
-# 大体积原始/中间数据（可由 etl/00_download_data.py 与 01_prepare_data.py 重新生成）
-data/*.csv
-data/*.zip
+# 原始数据（体积大，首次运行按 README 自动下载）
+/data/
 
-# IDE 与系统文件
+# 运行日志与截图；仅保留质检报告
+/logs/*
+!/logs/quality_report.json
+
+# IDE / 编辑器
 .idea/
-desktop.ini
-__pycache__/
-*.pyc
+.vscode/
 
-# 运行日志（保留 logs/quality_report.json 与截图）
-logs/etl_run_*.log
-logs/*.err
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.build/
+venv/
+
+# 系统与临时文件
+Thumbs.db
+.DS_Store
+*.tmp

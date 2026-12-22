@@ -1,715 +1,474 @@
-# -*- coding: utf-8 -*-
-"""根据课程模板生成期末大作业报告，指标数值实时读取 SQL Server 与审计文件。"""
+"""Build the course report from its retained template and verified ETL exports."""
 from __future__ import annotations
 
+import argparse
+from copy import deepcopy
+import hashlib
 import json
 from pathlib import Path
+import re
+from datetime import datetime
 
-import pyodbc
 from docx import Document
-from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
+from PIL import Image
 
-ROOT = Path(__file__).resolve().parent.parent
-DOCS = ROOT / "docs"
-IMAGES = DOCS / "images"
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "dashboard/data"
+IMAGES = ROOT / "docs/images"
 TEMPLATE = ROOT / "期末大作业文档模版.docx"
-OUT = DOCS / "淘宝用户行为离线数据仓库_期末大作业.docx"
-
-CONN = ("DRIVER={ODBC Driver 17 for SQL Server};SERVER=localhost;DATABASE=taobao_dw;"
-        "Trusted_Connection=yes;TrustServerCertificate=yes;")
-
-PROFILE = {}
-PROFILE_PATH = ROOT / "data" / "data_profile.json"
-if PROFILE_PATH.exists():
-    PROFILE = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
-QUALITY = {}
-QP = ROOT / "logs" / "quality_report.json"
-if QP.exists():
-    QUALITY = json.loads(QP.read_text(encoding="utf-8"))
+OUT = ROOT / "docs/淘宝用户行为离线数据仓库_期末大作业.docx"
 
 
-def q(sql: str, default=None):
-    try:
-        cn = pyodbc.connect(CONN, autocommit=True, timeout=120)
-        try:
-            cur = cn.execute(sql)
-            rows = cur.fetchall()
-            return rows
-        finally:
-            cn.close()
-    except Exception:
-        return default
+def read_json(path):
+    if not path.is_file():
+        raise FileNotFoundError(f"缺少 {path}；请先运行 etl/run_all.py 并导出数据")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def one(sql: str, default=None):
-    rows = q(sql)
-    if not rows:
-        return default
-    return rows[0][0]
+def audit_file(name):
+    local = ROOT / "data" / name
+    return local if local.is_file() else ROOT / "docs/verification" / name
 
 
-def num(v) -> str:
-    try:
-        return f"{int(v):,}"
-    except Exception:
-        return "-"
+def num(value):
+    return f"{int(value):,}"
 
 
-def pct(v, d=2) -> str:
-    try:
-        return f"{float(v) * 100:.{d}f}%"
-    except Exception:
-        return "-"
+def pct(value):
+    return f"{float(value) * 100:.2f}%"
 
 
-def dec(v, d=2) -> str:
-    try:
-        return f"{float(v):.{d}f}"
-    except Exception:
-        return "-"
+class Writer:
+    def __init__(self, doc, anchor):
+        self.doc, self.anchor = doc, anchor
+        section = doc.sections[-1]
+        self.width = (section.page_width - section.left_margin - section.right_margin) / 914400
 
-
-class Inserter:
-    def __init__(self, doc: Document, anchor):
-        self.doc = doc
-        self.anchor = anchor
-
-    def _move(self, el):
-        self.anchor._p.addprevious(el)
-
-    def p(self, text="", bold=False, size=None, align=None, color=None, space_after=4):
-        para = self.doc.add_paragraph()
-        run = para.add_run(text)
+    def p(self, text, bold=False, size=11, align=None, keep=False):
+        paragraph = self.doc.add_paragraph()
+        self.anchor.addprevious(paragraph._p)
+        paragraph.paragraph_format.line_spacing = 1.5
+        paragraph.paragraph_format.space_after = Pt(5)
+        paragraph.paragraph_format.keep_with_next = keep
+        paragraph.paragraph_format.widow_control = True
+        grid = OxmlElement("w:snapToGrid")
+        grid.set(qn("w:val"), "0")
+        paragraph._p.get_or_add_pPr().append(grid)
+        if align is not None:
+            paragraph.alignment = align
+        else:
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+            paragraph.paragraph_format.first_line_indent = Pt(22)
+        run = paragraph.add_run(str(text))
         run.bold = bold
-        if size:
-            run.font.size = Pt(size)
-        if color:
-            run.font.color.rgb = RGBColor(*color)
-        if align == "center":
-            para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        elif align == "justify":
-            para.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        para.paragraph_format.space_after = Pt(space_after)
-        para.paragraph_format.line_spacing = 1.4
-        if bold:
-            para.paragraph_format.keep_with_next = True
-        self._move(para._p)
-        return para
+        run.font.size = Pt(size)
+        run.font.name = "Times New Roman"
+        run.font.color.rgb = RGBColor(0, 0, 0)
+        run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "宋体")
+        return paragraph
 
-    def rich(self, parts, size=None, align="justify"):
-        para = self.doc.add_paragraph()
-        for text, bold in parts:
-            run = para.add_run(text)
-            run.bold = bold
-            if size:
-                run.font.size = Pt(size)
-        if align == "justify":
-            para.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        para.paragraph_format.space_after = Pt(4)
-        para.paragraph_format.line_spacing = 1.4
-        self._move(para._p)
-        return para
+    def sub(self, text):
+        paragraph = self.p(text, bold=True, keep=True)
+        paragraph.paragraph_format.first_line_indent = Pt(0)
+        paragraph.paragraph_format.space_before = Pt(8)
+        return paragraph
 
-    def bullet(self, text, bold_prefix=""):
-        para = self.doc.add_paragraph()
-        run = para.add_run("• " + text if not bold_prefix else "")
-        if bold_prefix:
-            r1 = para.add_run("• " + bold_prefix)
-            r1.bold = True
-            para.add_run(text)
-        para.paragraph_format.left_indent = Pt(12)
-        para.paragraph_format.space_after = Pt(2)
-        para.paragraph_format.line_spacing = 1.35
-        self._move(para._p)
+    def table(self, caption, headers, rows, weights=None):
+        self.p(caption, size=9, keep=True, align=WD_ALIGN_PARAGRAPH.CENTER)
+        table = self.doc.add_table(rows=1, cols=len(headers))
+        self.anchor.addprevious(table._tbl)
+        table.style = self.doc.tables[0].style
+        table.alignment = WD_TABLE_ALIGNMENT.CENTER
+        table.autofit = False
+        weights = weights or [1] * len(headers)
+        widths = [self.width * weight / sum(weights) for weight in weights]
+        for column, width in zip(table.columns, widths):
+            column.width = Inches(width)
+        for row, values in [(table.rows[0], headers)] + [(table.add_row(), values) for values in rows]:
+            for cell, value, width in zip(row.cells, values, widths):
+                cell.width = Inches(width)
+                cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                paragraph = cell.paragraphs[0]
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                paragraph.paragraph_format.line_spacing = 1.15
+                paragraph.paragraph_format.space_after = Pt(3)
+                paragraph.paragraph_format.space_before = Pt(3)
+                grid = OxmlElement("w:snapToGrid")
+                grid.set(qn("w:val"), "0")
+                paragraph._p.get_or_add_pPr().append(grid)
+                run = paragraph.add_run(str(value))
+                run.font.name = "Times New Roman"
+                run.font.size = Pt(9.5)
+                run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), "宋体")
+            row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+        header_props = table.rows[0]._tr.get_or_add_trPr()
+        header_props.append(OxmlElement("w:tblHeader"))
+        for cell in table.rows[0].cells:
+            for run in cell.paragraphs[0].runs:
+                run.bold = True
+        return table
 
-    def image(self, name, width=5.6, caption=""):
-        path = IMAGES / name
-        if not path.exists():
-            return
-        self.doc.add_picture(str(path), width=Inches(width))
-        pic_para = self.doc.paragraphs[-1]
-        pic_para.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        pic_para.paragraph_format.keep_with_next = True
-        self._move(pic_para._p)
-        if caption:
-            cap = self.doc.add_paragraph()
-            cr = cap.add_run(caption)
-            cr.font.size = Pt(9)
-            cr.font.color.rgb = RGBColor(0x6b, 0x7a, 0x90)
-            cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            self._move(cap._p)
+    def image(self, filename, caption, width=None):
+        path = IMAGES / filename
+        if not path.is_file():
+            raise FileNotFoundError(f"缺少报告插图: {path}")
+        paragraph = self.doc.add_paragraph()
+        self.anchor.addprevious(paragraph._p)
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        paragraph.paragraph_format.keep_with_next = True
+        with Image.open(path) as picture:
+            natural_width, natural_height = picture.size
+        fitted_width = min(width or self.width, 4.6 * natural_width / natural_height)
+        paragraph.add_run().add_picture(str(path), width=Inches(fitted_width))
+        self.p(caption, size=9, align=WD_ALIGN_PARAGRAPH.CENTER)
 
-    def table(self, headers, rows, widths=None, font=9, caption=""):
-        t = self.doc.add_table(rows=1, cols=len(headers))
-        t.alignment = WD_TABLE_ALIGNMENT.CENTER
-        try:
-            t.style = "Table Grid"
-        except KeyError:
-            pass
-        hdr = t.rows[0].cells
-        for i, h in enumerate(headers):
-            hdr[i].text = ""
-            r = hdr[i].paragraphs[0].add_run(h)
-            r.bold = True
-            r.font.size = Pt(font)
-        for row in rows:
-            cells = t.add_row().cells
-            for i, v in enumerate(row):
-                cells[i].text = ""
-                r = cells[i].paragraphs[0].add_run(str(v))
-                r.font.size = Pt(font)
-        if widths:
-            for i, w in enumerate(widths):
-                for row in t.rows:
-                    row.cells[i].width = Inches(w)
-        for ri, row in enumerate(t.rows):
-            tr_pr = row._tr.get_or_add_trPr()
-            tr_pr.append(OxmlElement("w:cantSplit"))
-            if ri == 0:
-                tr_pr.append(OxmlElement("w:tblHeader"))
-            for cell in row.cells:
-                for para in cell.paragraphs:
-                    para.paragraph_format.keep_with_next = True
-        if caption:
-            cap = self.doc.add_paragraph()
-            cr = cap.add_run(caption)
-            cr.font.size = Pt(9)
-            cr.font.color.rgb = RGBColor(0x6b, 0x7a, 0x90)
-            cap.paragraph_format.keep_with_next = True
-            self._move(cap._p)
-        self._move(t._tbl)
-        spacer = self.doc.add_paragraph()
-        spacer.paragraph_format.space_after = Pt(2)
-        self._move(spacer._p)
-        return t
+    def code(self, text):
+        paragraph = self.p(text, size=8.5, align=WD_ALIGN_PARAGRAPH.LEFT)
+        paragraph.paragraph_format.line_spacing = 1.1
+        paragraph.paragraph_format.keep_together = True
+        paragraph.paragraph_format.first_line_indent = Pt(0)
+        paragraph.runs[0].font.name = "Consolas"
 
 
-def build() -> None:
-    doc = Document(str(TEMPLATE))
+def completed_run():
+    paths = list((ROOT / "logs").glob("etl_run_*.log"))
+    paths += list((ROOT / "docs/verification").glob("etl_run_*.log"))
+    for path in sorted(paths, key=lambda path: path.name, reverse=True):
+        text = path.read_text(encoding="utf-8")
+        if "全部完成" not in text:
+            continue
+        times = re.findall(r"^\[(\d{2}:\d{2}:\d{2})\]", text, flags=re.M)
+        seconds = (datetime.strptime(times[-1], "%H:%M:%S") - datetime.strptime(times[0], "%H:%M:%S")).total_seconds()
+        if seconds < 0:
+            seconds += 86400
+        phases = []
+        current = None
+        for line in text.splitlines():
+            started = re.search(r"\] 运行 (.+)$", line)
+            if started:
+                current = started.group(1)
+            finished = re.search(r"\] 完成 .+?（([\d.]+)s）", line)
+            if finished and current:
+                phases.append((current.split()[-1], finished.group(1)))
+                current = None
+        return path.name, seconds, phases
+    raise FileNotFoundError("没有完整成功的 ETL 日志；请先运行 etl/run_all.py")
 
-    # ---------- 封面 ----------
+
+def build(output=OUT, template=TEMPLATE):
+    original_hash = hashlib.sha256(template.read_bytes()).hexdigest()
+    project = read_json(ROOT / "project.json")
+    profile = read_json(audit_file("data_profile.json"))
+    quality = read_json(ROOT / "logs/quality_report.json")
+    source = read_json(audit_file("taobao_behavior_sample.source.json"))
+    exports = {name: read_json(DATA / f"{name}.json") for name in [
+        "meta", "overview", "layer_counts", "kpi_dict", "funnel_overall",
+        "funnel_daily", "retention", "repurchase_summary", "repurchase_dist",
+        "user_segment", "activity_dist", "category_kpi", "top_items", "hour_trend", "weekday_trend",
+        "cross_theme",
+    ]}
+    if quality["failed"] or quality["passed"] != quality["total_checks"]:
+        raise ValueError("质量检查未全部通过，不能据此生成通过验收的报告")
+    if quality.get("source_sha256") != source["sha256"]:
+        raise ValueError("质量报告与数据来源的 SHA-256 不一致")
+    overview = exports["overview"]
+    if sum(row["behavior_cnt"] for row in overview) != profile["dwd_accepted_behavior_count"]:
+        raise ValueError("看板导出数据与源文件审计不一致")
+    run_name, elapsed, phases = completed_run()
+    layers = {row["table"]: row["rows"] for row in exports["layer_counts"]}
+    counts = {layer: sum(row["layer"] == layer for row in exports["layer_counts"]) for layer in ["ODS", "DWD", "DWS", "ADS"]}
+    kpis = {row["kpi_code"]: row for row in exports["kpi_dict"]}
+    fact_count = layers["dwd.fact_user_behavior"]
+    total = profile["rows_kept"]
+    weighted_ret = sum(row["next_day_active_uv"] for row in exports["retention"]) / sum(row["active_uv"] for row in exports["retention"])
+    rep = exports["repurchase_summary"][0]
+    top_day = max(overview, key=lambda row: row["pv_cnt"])
+    top_hour = max(exports["hour_trend"], key=lambda row: row["pv_cnt"])
+    top_category = exports["category_kpi"][0]
+    top_item = exports["top_items"][0]
+    daily_dec12 = next(row for row in exports["funnel_daily"] if row["dt"].startswith("2014-12-12"))
+
+    doc = Document(template)
     title = doc.paragraphs[0]
-    title.text = "电商数仓系统的设计与实现"
-    for r in title.runs:
-        r.font.size = Pt(26)
-        r.bold = True
-    sub = doc.paragraphs[2]
-    sub.text = "——基于 ODS-DWD-DWS-ADS 分层架构与 Kimball 维度建模"
-    sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    for r in sub.runs:
-        r.font.size = Pt(14)
-        r.font.color.rgb = RGBColor(0x3b, 0x4a, 0x5f)
-
-    # ---------- 成员分工 ----------
-    roles = [
-        "A（姓名，学号）\t需求分析、概念/逻辑/物理设计、事实表与星型模型设计、DWD 清洗加工",
-        "B（姓名，学号）\tDWS 主题汇总（用户/商品/流量/转化）、ADS 指标开发与数据质量校验",
-        "C（姓名，学号）\t可视化看板设计与多维分析、答辩 PPT 制作与演示录制",
-        "D（姓名，学号）\t数据获取与预处理、ETL 编排部署、报告统稿与材料整理",
-    ]
-    tbl = doc.tables[0]
-    for i, text in enumerate(roles, start=1):
-        name, duty = text.split("\t")
-        tbl.rows[i].cells[0].text = name
-        tbl.rows[i].cells[1].text = duty
-
-    # ---------- 指标采集 ----------
-    rows_total = PROFILE.get("rows_kept")
-    users_total = PROFILE.get("unique_users")
-    items_total = PROFILE.get("unique_items")
-    cats_total = PROFILE.get("unique_categories")
-    date_min = PROFILE.get("min_time_utc8")
-    date_max = PROFILE.get("max_time_utc8")
-
-    layer_rows = q("""
-        SELECT 'ODS' AS layer, COUNT_BIG(*) AS rows FROM ods.user_behavior_raw
-        UNION ALL SELECT 'DWD-fact', COUNT_BIG(*) FROM dwd.fact_user_behavior
-        UNION ALL SELECT 'DWD-dim_user', COUNT_BIG(*) FROM dwd.dim_user
-        UNION ALL SELECT 'DWD-dim_item', COUNT_BIG(*) FROM dwd.dim_item
-        UNION ALL SELECT 'DWD-dim_category', COUNT_BIG(*) FROM dwd.dim_category
-        UNION ALL SELECT 'DWS-user_day', COUNT_BIG(*) FROM dws.user_day_agg
-        UNION ALL SELECT 'DWS-item_day', COUNT_BIG(*) FROM dws.item_day_agg
-        UNION ALL SELECT 'DWS-category_day', COUNT_BIG(*) FROM dws.category_day_agg
-        UNION ALL SELECT 'DWS-hour_behavior', COUNT_BIG(*) FROM dws.hour_behavior_agg
-        UNION ALL SELECT 'DWS-funnel_day', COUNT_BIG(*) FROM dws.funnel_day_agg
-        UNION ALL SELECT 'DWS-user_period', COUNT_BIG(*) FROM dws.user_period_agg
-        UNION ALL SELECT 'DWS-item_period', COUNT_BIG(*) FROM dws.item_period_agg
-        UNION ALL SELECT 'DWS-category_period', COUNT_BIG(*) FROM dws.category_period_agg
-        UNION ALL SELECT 'ADS-overview_daily', COUNT_BIG(*) FROM ads.overview_daily
-        UNION ALL SELECT 'ADS-funnel_overall', COUNT_BIG(*) FROM ads.funnel_overall
-        UNION ALL SELECT 'ADS-top_items', COUNT_BIG(*) FROM ads.top_items
-        UNION ALL SELECT 'ADS-category_kpi', COUNT_BIG(*) FROM ads.category_kpi
-        UNION ALL SELECT 'ADS-hour_trend', COUNT_BIG(*) FROM ads.hour_trend
-        UNION ALL SELECT 'ADS-user_segment', COUNT_BIG(*) FROM ads.user_segment
-    """, [])
-    layer_map = {r[0]: r[1] for r in layer_rows} if layer_rows else {}
-
-    ov = q("""SELECT SUM(pv_cnt), SUM(behavior_cnt), SUM(buy_cnt), SUM(buyer_uv)
-              FROM ads.overview_daily""", [(0, 0, 0, 0)])[0]
-    pv_sum, beh_sum, buy_sum = ov[0], ov[1], ov[2]
-    buyer_uv_total = one("SELECT COUNT(*) FROM dws.user_period_agg WHERE buy_cnt>0", 0)
-    uv_total = one("SELECT COUNT(*) FROM dws.user_period_agg", users_total or 0)
-    buyer_rate = (buyer_uv_total / uv_total) if uv_total else None
-    pv_per_uv = (pv_sum / uv_total) if uv_total else None
-
-    funnel = q("SELECT step_no, step_name, user_cnt, conv_from_prev, conv_from_first "
-               "FROM ads.funnel_overall ORDER BY step_no", [])
-    funnel_rows = [(r[0], r[1], num(r[2]), pct(r[3]), pct(r[4])) for r in funnel]
-    pv_to_buy = None
-    if funnel:
-        pv_to_buy = funnel[-1][4]
-
-    ret = q("""SELECT SUM(active_uv), SUM(next_day_active_uv) FROM ads.retention_daily""",
-            [(0, 0)])[0]
-    ret_rate = (ret[1] / ret[0]) if ret[0] else None
-
-    rep = q("""SELECT buyer_uv, repurchase_uv, repurchase_rate, avg_buy_cnt_per_buyer,
-                      repeat_buyers_ge3, repeat_buyers_ge3_rate FROM ads.repurchase_summary""",
-            [])
-    rep = rep[0] if rep else (0, 0, None, 0, 0, None)
-
-    top_cat = q("""SELECT TOP 1 category_id, pv_cnt, buyer_uv, conversion_rate, pv_share
-                   FROM ads.category_kpi ORDER BY rank_no""", [])
-    top_cat = top_cat[0] if top_cat else (None, 0, 0, 0, 0)
-
-    top_item = q("""SELECT TOP 1 item_id, category_id, pv_cnt, buy_cnt, conversion_rate
-                    FROM ads.top_items ORDER BY rank_no""", [])
-    top_item = top_item[0] if top_item else (None, None, 0, 0, 0)
-
-    hour_peak = q("SELECT TOP 1 hour_key, pv_cnt, pv_share FROM ads.hour_trend "
-                  "ORDER BY pv_cnt DESC", [])
-    hour_peak = hour_peak[0] if hour_peak else (None, 0, 0)
-    hour_low = q("SELECT TOP 1 hour_key, pv_cnt FROM ads.hour_trend ORDER BY pv_cnt ASC", [])
-    hour_low = hour_low[0] if hour_low else (None, 0)
-
-    wd_peak = q("SELECT TOP 1 weekday_name, pv_cnt FROM ads.weekday_trend ORDER BY pv_cnt DESC", [])
-    wd_peak = wd_peak[0] if wd_peak else ("-", 0)
-
-    segments = q("""SELECT segment_name, user_cnt, user_ratio, avg_behavior, avg_buy
-                    FROM ads.user_segment ORDER BY segment_order""", [])
-    seg_rows = [(r[0], num(r[1]), pct(r[2]), dec(r[3]), dec(r[4])) for r in segments]
-
-    kpis = q("SELECT kpi_name, kpi_value, unit, definition FROM ads.kpi_dict ORDER BY kpi_code", [])
-    def fmt_kpi(v):
-        s = str(v).strip()
-        return f"{int(s):,}" if s.isdigit() else s
-    kpi_rows = [(r[0], fmt_kpi(r[1]), r[2] or "", r[3]) for r in kpis]
-
-    qc_checks = QUALITY.get("checks", [])
-    qc_pass = QUALITY.get("passed", 0)
-    qc_total = QUALITY.get("total_checks", 0)
-    qc_fail = QUALITY.get("failed", 0)
-
-    # ---------- 标题定位 ----------
-    heads = [(i, p) for i, p in enumerate(doc.paragraphs)
-             if p.style.name.startswith("Heading")]
-    anchors = {}
-    for idx, (pi, para) in enumerate(heads):
-        key = para.text.strip()
-        nxt = heads[idx + 1][1] if idx + 1 < len(heads) else None
-        anchors[key] = nxt
+    title.runs[0].text = project["title"]
+    for run in title.runs[1:]:
+        run.text = ""
+    for row, member in zip(doc.tables[0].rows[1:], project["members"]):
+        row.cells[0].text = member["name"] + "\n学号：" + member["student_id"]
+        row.cells[1].text = member["role"]
+        for cell in row.cells:
+            for paragraph in cell.paragraphs:
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    doc.core_properties.title = project["title"]
+    doc.core_properties.author = "、".join(member["name"] for member in project["members"])
+    doc.core_properties.subject = "数据仓库期末课程设计"
+    headings = [paragraph for paragraph in doc.paragraphs if re.match(r"^[1-8]\.", paragraph.text)]
     sentinel = doc.add_paragraph()
-    last_key = heads[-1][1].text.strip()
-    anchors[last_key] = sentinel
-    for _, hp in heads:
-        hp.paragraph_format.keep_with_next = True
+    keys = [paragraph.text for paragraph in headings]
 
-    def A(prefix: str):
-        for k, v in anchors.items():
-            if k.startswith(prefix):
-                return Inserter(doc, v)
-        raise KeyError(prefix)
+    def section(prefix):
+        index = next(i for i, text in enumerate(keys) if text.startswith(prefix))
+        anchor = headings[index + 1]._p if index + 1 < len(headings) else sentinel._p
+        return Writer(doc, anchor)
 
-    # ============================================================
-    # 1 项目背景
-    # ============================================================
-    w = A("1.")
-    w.p("随着电子商务的快速发展，用户在平台上的浏览、收藏、加购、购买等行为以日志形式持续沉淀。原始行为日志数据量大、"
-        "格式单一、维度分散，如果直接面向业务分析，会出现口径不统一、重复计算、查询性能差等问题。数据仓库通过分层建模，"
-        "将原始日志逐层加工为统一口径的主题数据和指标宽表，是企业实现数据驱动决策的基础设施。", align="justify")
-    w.p("本项目以阿里天池公开的《淘宝移动端用户行为数据集》（tianchi_mobile_recommend_train_user）为数据源，设计并实现一个离线数据仓库，"
-        "采用 Kimball 维度建模方法，按照《大数据之路》提出的 ODS（贴源层）—DWD（明细层）—DWS（汇总层）—ADS（应用层）"
-        "四层架构组织数据，最终通过 ECharts 可视化看板呈现分析结果，为流量运营、转化优化、用户运营、商品运营与时间策略提供决策支持。",
-        align="justify")
-    w.p("项目的数据规模与范围为：", bold=True)
-    w.bullet(f"数据来源：阿里天池淘宝移动端用户行为（公开镜像），原始日志共 {num(PROFILE.get('rows_read'))} 行；")
-    w.bullet(f"有效行为记录：{num(rows_total)} 行，覆盖用户 {num(users_total)} 人、商品 {num(items_total)} 个、类目 {num(cats_total)} 个；")
-    w.bullet(f"时间范围：{date_min or '-'} 至 {date_max or '-'}（北京时间，UTC+8）；")
-    w.bullet("技术路线：Python + pyodbc + BULK INSERT 负责抽取与装载，SQL Server 2019 负责存储与计算，ECharts 负责可视化。")
+    w = section("1.")
+    w.p("淘宝移动端的浏览、收藏、加购和购买日志可以反映用户的活跃程度、商品关注度及购买行为。直接查询原始日志会重复处理相同字段，且不同报表容易出现人数、次数和时间范围混用。为此，本项目围绕电商运营分析，设计并实现一个离线用户行为数仓系统。")
+    w.p(f"项目使用公开镜像中的淘宝移动端用户行为日志，覆盖 2014 年 11 月 18 日至 12 月 18 日，共 {num(total)} 条原始记录、{num(profile['unique_users'])} 名用户、{num(profile['unique_items'])} 个商品和 {num(profile['unique_categories'])} 个类目。数据为历史脱敏样本，结论仅针对该样本，不外推至当前淘宝全量业务。")
+    w.p("建设过程采用 Kimball 维度建模的业务过程、粒度、维度和事实四项决策，并按 ODS、DWD、DWS、ADS 组织数据，形成数据获取、预处理、分层计算、质量校验及可视化分析的完整流程。[1][2][3]")
 
-    # ============================================================
-    # 2 需求分析
-    # ============================================================
-    w = A("2.")
-    w.p("2.1 业务角色与决策场景", bold=True, size=11)
-    w.p("数据仓库的服务对象包括四类角色：平台管理层关注整体经营大盘；流量运营关注访问规模与转化效率；用户运营关注留存与复购；"
-        "商品运营关注商品与类目表现。按 Kimball 面向主题的思想，项目把分析需求组织为用户、商品、流量、转化四个主题域，"
-        "每个主题域有明确的业务问题、指标、DWS/ADS 支撑表与看板页面，并通过一致性维度支持跨主题分析（详细映射见 3.6 与 7.7）。", align="justify")
-    w.table(["主题域", "核心业务问题", "关键指标", "DWS / ADS 支撑"],
-            [["用户主题", "用户是否回访、是否复购？价值如何分层？", "次日留存率、复购率、购买次数分布、RFM 分层、买家层级", "user_day_agg / user_period_agg；retention_daily、repurchase_*、user_segment"],
-             ["商品主题", "哪些商品和类目最受欢迎？加购未购有哪些？", "商品/类目 TopN、类目转化率、加购未购用户数", "item_day_agg、category_*_agg；top_items、category_kpi、cart_no_buy_items"],
-             ["流量主题", "每天有多少用户、访问量多少？日和周的节律如何？", "PV、UV、人均 PV、行为构成、24 小时/星期趋势", "hour_behavior_agg、hour_agg、weekday_agg；overview_daily、hour_trend、weekday_trend"],
-             ["转化主题", "从浏览到购买各环节流失多少？", "各环节用户数、环节转化率、整体转化率", "funnel_day_agg、user_period_agg；funnel_overall、funnel_daily、category_kpi"]],
-            widths=[0.85, 2.0, 1.9, 1.75], caption="表 2-1 四个主题域与决策问题")
-    w.p("2.2 功能需求", bold=True, size=11)
-    w.p("（1）数据接入：能够读取原始 CSV 日志，完成字段校验、行为类型校验和异常值过滤；", align="justify")
-    w.p("（2）分层存储：按 ODS-DWD-DWS-ADS 建立数据库对象，支持维度关联与主题汇总；", align="justify")
-    w.p("（3）指标计算：统一计算 PV、UV、购买用户数、转化率、留存率、复购率、TopN、RFM 分层等指标；", align="justify")
-    w.p("（4）数据质量：对行数一致性、值域、维度覆盖等进行检查并输出质量报告；", align="justify")
-    w.p("（5）可视化：提供多页面看板，支持日期筛选和类目→商品下钻。", align="justify")
-    w.p("2.3 非功能需求", bold=True, size=11)
-    w.p("① 准确性：原始数值不得篡改，重复记录按明确口径合并；② 可重复性：ETL 可一键重跑；③ 性能：百万级数据查询需在秒级返回；"
-        "④ 可维护性：分层清晰、命名规范、脚本可读；⑤ 可扩展性：新增主题时不影响已有分层。", align="justify")
+    w = section("2.")
+    w.sub("2.1 业务需求与分析主题")
+    w.p("面向平台管理、流量运营、用户运营和商品运营，系统回答访问规模如何变化、各类行为覆盖多少用户、用户是否次日回访、哪些商品与类目值得关注，以及一天中何时更活跃等问题。分析需求必须受原始字段约束：没有订单号、价格、金额和退款记录，因此不计算 GMV、利润、退款率或标准的金额型 RFM。")
+    w.table("表 2-1 分析需求与输出", ["分析主题", "业务问题", "输出指标"], [
+        ["流量行为", "每天访问和购买规模如何变化", "PV、UV、购买用户、行为次数"],
+        ["行为到达", "哪些浏览用户达到收藏、加购或购买层级", "区间去重人数、嵌套到达比例"],
+        ["留存复购", "用户是否回来、是否多次出现购买行为", "加权次日留存、购买日志复购率"],
+        ["商品类目", "关注和购买集中在哪些商品与类目", "TopN、购买/浏览次数比、加购未购"],
+        ["用户时段", "用户活跃程度和时段分布如何", "行为分层、活跃天数、24 小时分布"],
+    ], [1, 2, 2])
+    w.sub("2.2 面向主题的分析设计")
+    w.p("按照 Kimball 面向主题的思想，系统不按源表或功能模块堆叠汇总表，而是按业务问题组织为用户、商品、流量、转化四个主题域；每个主题域有明确的业务问题、DWS 主题汇总表、ADS 应用指标表与看板页面，并通过一致性维度支持跨主题分析。", keep=True)
+    w.table("表 2-2 四个主题域与支撑表", ["主题域", "核心业务问题", "DWS 支撑表", "ADS 支撑表"], [
+        ["用户主题", "是否回访、是否复购、价值如何分层", "user_day_agg、user_period_agg", "retention_daily、repurchase_*、user_segment、buyer_level_dist"],
+        ["商品主题", "商品/类目表现、加购未购", "item_day_agg、category_day_agg、cart_abandon_item_agg", "top_items、category_kpi、category_top_items、cart_no_buy_items"],
+        ["流量主题", "访问规模、行为构成、24 小时与星期节律", "hour_behavior_agg、hour_agg、weekday_agg", "overview_daily、hour_trend、weekday_trend、behavior_mix"],
+        ["转化主题", "浏览到购买各环节到达人数与转化", "funnel_day_agg、user_period_agg", "funnel_overall、funnel_daily、category_kpi"],
+    ], [0.8, 1.5, 1.6, 2.0])
+    w.image("subject_marts.png", "图 2-1 面向主题的分析：四大主题域与 DWS/ADS 支撑表")
+    w.p("四个主题域共享 dim_date、dim_hour、dim_behavior、dim_user、dim_item、dim_category 六个一致性维度，因此可以在同一口径下做跨主题分析，例如流量×转化（时段购买率）、商品×转化（高流量低转化类目）、用户×商品（不同人群偏好类目）。跨主题页与 sql/50_subject_analysis_examples.sql 给出可复核结果。")
+    w.sub("2.3 功能与非功能需求")
+    w.p("功能上，系统应支持真实数据获取、字段校验、原始日志落地、维度与事实建模、主题汇总、统一 KPI、分层对账及交互看板。看板应提供日期筛选和类目下钻；筛选后的行为到达人数必须按用户在所选区间重新去重，不能把每日 UV 简单相加。")
+    w.p("非功能上，优先保证口径准确、来源可追溯、脚本可重复执行和路径可迁移。数据库连接统一读取环境变量，脚本失败即停止。当前系统采用人工触发的离线全量批处理，未实现每日增量调度；静态看板的交互响应与数据库离线加工耗时分别评价。")
 
-    # ============================================================
-    # 3 概念设计
-    # ============================================================
-    w = A("3.")
-    w.p("3.1 建模方法：Kimball 四步法", bold=True, size=11)
-    w.p("数据仓库概念设计不使用数据库 E-R 图（E-R 图面向关系数据库/3NF，表达实体属性与联系基数），而采用 Kimball 维度建模语言。"
-        "事实表按四步法顺序推导，不凭经验想当然：", align="justify")
-    w.table(["步骤", "推导内容", "本项目结论"],
-            [["① 选择业务过程", "源数据只有行为日志，无订单、支付、退款、物流过程", "业务过程 = 用户对商品的行为事件（pv/fav/cart/buy）；四类行为共享粒度与维度，合并为一张事实表，由 dim_behavior 区分"],
-             ["② 声明粒度", "源数据时间粒度为小时，存在同一用户同一小时对同一商品的重复日志", "粒度 = 一位用户在一个时刻（小时）对一个商品的一个类目执行的一种行为（五元组去重后一行）"],
-             ["③ 确定维度", "日期、小时、行为类型、用户、商品、类目；user_geohash 缺失约 68% 且语义未知，不入模", "6 个一致性维度；用户/商品/类目为行为回灌画像维度，无 SCD"],
-             ["④ 确定事实", "源数据无金额、数量、订单号，唯一可度量的业务事实是行为次数", "度量 = behavior_cnt（去重合并后的原始日志条数），可加；比率与去重计数在 DWS/ADS 计算"]],
-            widths=[0.95, 2.35, 3.1], caption="表 3-1 事实表设计的 Kimball 四步法")
-    w.p("3.2 事实表类型选型", bold=True, size=11)
-    w.table(["事实表类型", "一行代表", "适用场景", "本项目结论"],
-            [["事务事实表", "某一时刻发生的一次业务事件", "事件日志、可加度量、需任意维度组合", "采用：dwd.fact_user_behavior 为事务事实表"],
-             ["周期快照事实表", "实体在固定周期末的累计状态", "库存/余额/日累计", "不单独建 DWD 快照表；DWS 日/周期汇总表是事务事实表的派生聚合，避免双重计数"],
-             ["累积快照事实表", "流程实例的多个里程碑", "订单下单→支付→发货→签收→退款", "不适用：无订单号与流程节点字段"]],
-            widths=[1.05, 1.45, 1.55, 2.35], caption="表 3-2 事实表类型选型")
-    w.p("3.3 总线矩阵：业务过程 × 一致性维度", bold=True, size=11)
-    w.p("总线矩阵的行是业务过程（用户浏览/收藏/加购/购买商品），列是跨主题复用的一致性维度；四个业务过程共享同一粒度，"
-        "落地为一张事务事实表 dwd.fact_user_behavior，由 dim_behavior 区分。分析专题按四个主题域组织，映射到 DWS/ADS 支撑表。", align="justify")
-    w.image("bus_matrix.png", 5.5, "图 3-1 总线矩阵（业务过程 × 一致性维度）")
-    w.p("3.4 概念结构：维度—事实关系与主题域", bold=True, size=11)
-    w.p("本项目划分为用户、商品、流量、转化四个主题域：用户主题回答留存、复购、RFM 分层；商品主题回答商品/类目 TopN 与加购未购；"
-        "流量主题回答 PV/UV、行为构成与时段节律；转化主题回答浏览→收藏→加购→购买漏斗。所有主题共享 dim_date、dim_hour、dim_behavior、"
-        "dim_user、dim_item、dim_category 六个一致性维度，从而可做流量×转化、商品×转化、用户×商品等跨主题分析。", align="justify")
-    w.image("subject_marts.png", 6.0, "图 3-2 面向主题的分析：四大主题域与 DWS/ADS 支撑表")
-    w.p("3.5 逻辑模型：星型结构", bold=True, size=11)
-    w.p("星型模型在逻辑上的核心是“事实表 + 一致性维度表”：事实表 dwd.fact_user_behavior 保存指向 6 张维度表的外键"
-        "（user_id、item_id、category_id、date_key、hour_key、behavior_code）、退化属性（event_ts、event_time、dt）与可加度量 behavior_cnt；"
-        "用户/商品/类目维中的计数、RFM、热门标记是画像快照属性，不是事实度量，不能累加求行为总量。", align="justify")
-    w.image("star_schema.png", 5.4, "图 3-3 DWD 星型模型（事务事实表 + 6 一致性维度）")
-    w.p("3.6 星型模型与 ODS-DWD-DWS-ADS 分层的关系", bold=True, size=11)
-    w.p("星型模型是“建模方法”（回答事实表与维度表如何组织），ODS-DWD-DWS-ADS 是“数据加工架构”（回答数据如何从原始日志流转为指标），"
-        "二者正交，星型模型不是第五层：", align="justify")
-    w.table(["层", "职责", "与星型模型的关系"],
-            [["ODS", "原样保留六字段原文，可追溯", "不套用星型模型，结构跟随源系统，含重复与未映射编码"],
-             ["DWD", "清洗、去重、统一时间与编码，保留原子粒度", "星型模型落地层：1 张事务事实表 + 6 张一致性维度表"],
-             ["DWS", "按主题域轻度汇总", "基于星型模型的派生聚合事实层：以 DWD 事实为唯一来源，按日/周期生成更粗粒度的聚合事实表，复用一致性维度键，不另建维表"],
-             ["ADS", "面向看板的指标宽表", "基于星型模型的应用宽表层：从 DWD/DWS 预计算比率、TopN、分桶，可冗余少量维度属性，口径仍可追溯到同一星型模型"]],
-            widths=[0.6, 2.2, 3.8], caption="表 3-3 星型模型与分层架构的逐层对应关系")
-    w.p("需要避免的误区：① 星型模型不等于 DWD 层，DWD 是它的落地层，DWS/ADS 是其上的派生汇总与应用层；② DWS 的表是派生聚合事实表（键为维度组合、度量为计数），不是维表，维度属性仍在 DWD 的 dim_* 中维护；"
-        "③ 分层解决加工复用与性能，总线矩阵与一致性维度解决跨主题口径一致，二者缺一不可。", align="justify")
+    w = section("3.")
+    w.sub("3.1 事实表设计：Kimball 四步法")
+    w.p("事实表设计按 Kimball 四步法顺序推导，不凭经验想当然：① 选择业务过程；② 声明粒度；③ 确定维度；④ 确定事实。先定粒度再定维度与度量，避免“一行代表什么”含糊。[1][2]", keep=True)
+    w.table("表 3-1 Kimball 四步法推导", ["步骤", "推导内容", "本项目结论"], [
+        ["① 选择业务过程", "源数据只有行为日志，无订单、支付、退款、物流", "业务过程 = 用户浏览/收藏/加购/购买商品；四类行为共享粒度与维度，合并为一张事务事实表，由 dim_behavior 区分"],
+        ["② 声明粒度", "源时间精确到小时，同小时可能多次操作", "粒度 = 用户 × 商品 × 类目 × 行为 × 北京时间小时（六元组去重后一行），behavior_cnt 保留原始记录次数"],
+        ["③ 确定维度", "日期、小时、行为、用户、商品、类目；地理哈希缺失约 68% 且语义未知", "6 个一致性维度；用户/商品/类目为行为回灌画像维度，无 SCD"],
+        ["④ 确定事实", "无金额、数量、订单号，唯一可度量的业务事实是行为次数", "度量 = behavior_cnt，可加；UV、比率等不可加指标在 DWS/ADS 按目标粒度重算"],
+    ], [0.9, 1.8, 2.6])
+    w.sub("3.2 事实表类型选型")
+    w.table("表 3-2 事实表类型比较与选型", ["事实表类型", "一行代表", "适用场景", "本项目结论"], [
+        ["事务事实表", "某一时刻发生的一次业务事件", "事件日志、可加度量、任意维度组合", "采用：dwd.fact_user_behavior 为事务事实表"],
+        ["周期快照事实表", "实体在固定周期末的累计状态", "库存、余额、日/月累计", "不单独建 DWD 快照表；DWS 日/周期汇总表是事务事实的派生聚合，避免双重计数"],
+        ["累积快照事实表", "流程实例的多个里程碑", "订单下单→支付→发货→签收→退款", "不适用：无订单号与流程节点字段"],
+    ], [0.9, 1.2, 1.3, 2.3])
+    w.sub("3.3 业务过程与事实粒度")
+    w.p("业务过程包括浏览、收藏、加购和购买，四类记录共享相同的来源字段和小时精度，因此以行为类型维度区分并存储在同一事实表。建模首先声明一行代表“用户 × 商品 × 类目 × 行为 × 北京时间小时”的原始记录计数，再确定维度与度量。[1]")
+    w.p(f"源时间只精确到小时。同一用户在一小时内多次浏览同一商品，既可能是正常多次操作，也可能含重复上报；源数据没有事件唯一标识，无法判定。DWD 将 {num(total)} 条记录合并为 {num(fact_count)} 个小时粒度组合，behavior_cnt 保留每个组合的原始记录次数。约 {pct(1-fact_count/total)} 的行数压缩不能解释为已识别出同等比例的错误重复数据。")
+    w.sub("3.4 概念结构：总线矩阵，不使用数据库 E-R 图")
+    w.p("数据仓库概念结构用总线矩阵（业务过程 × 一致性维度）和维度—事实关系表达，不使用数据库 E-R 图：E-R 图面向关系数据库/3NF，描述实体属性与联系基数，属于数据库概念/逻辑表示，字段类型与主外键应留给逻辑/物理设计。", keep=True)
+    w.image("bus_matrix.png", "图 3-1 总线矩阵（业务过程 × 一致性维度）")
+    w.sub("3.5 逻辑结构与维度度量")
+    w.p("逻辑结构用星型模型表达：事实表列出指向 6 张维度表的维度外键、退化属性（event_ts、event_time、dt）与可加度量 behavior_cnt；user_id、item_id、category_id 等是维度外键而非退化维度。维度属性留在 dim_* 表中，画像计数/评分不是事实度量，不能累加求行为总量。", keep=True)
+    w.table("表 3-4 一致性维度", ["维度", "关键属性", "设计说明"], [
+        ["日期", "date_key、日期、年月日、星期", "北京时间日历属性"],
+        ["小时", "hour_key、时段、高峰标记", "0—23 小时"],
+        ["行为", "behavior_code、名称、层级", "pv、fav、cart、buy"],
+        ["用户", "user_id、活跃与购买统计、分层", "脱敏自然键、周期行为画像"],
+        ["商品", "item_id、类目、行为规模", "脱敏自然键，不含价格或商品名称"],
+        ["类目", "category_id、商品数、行为规模", "脱敏类目编号，不推测真实类目名称"],
+    ], [0.7, 2.0, 2.3])
+    w.p("唯一可加的基础度量为 behavior_cnt，按行为类型求和可得到浏览、收藏、加购和购买日志次数。UV 和比例属于需按目标分析粒度重新计算的指标。当前单源、固定历史区间采用自然键作维度主键；没有维度历史版本和 SCD，引用完整性通过质量检查验证。[1][4]")
+    w.image("star_schema.png", "图 3-2 DWD 星型模型：事务事实表 + 6 一致性维度")
+    w.sub("3.6 星型模型与 ODS-DWD-DWS-ADS 分层的关系")
+    w.p("星型模型是“建模方法”（回答事实表与维度表如何组织），ODS-DWD-DWS-ADS 是“数据加工架构”（回答数据如何从原始日志流转为指标），二者正交，星型模型不是第五层：", keep=True)
+    w.table("表 3-3 星型模型与分层架构的逐层对应", ["层", "职责", "与星型模型的关系"], [
+        ["ODS", "原样保留六字段原文", "不套用星型模型，结构跟随源系统，含重复与未映射编码"],
+        ["DWD", "清洗、映射、小时合并与计数", "星型模型落地层：1 张事务事实表 + 6 张一致性维度表"],
+        ["DWS", "按主题域轻度汇总", "基于星型模型的派生聚合事实层：以 DWD 事实为唯一来源，按日/周期聚合，复用一致性维度键，不另建维表"],
+        ["ADS", "面向看板的指标宽表", "基于星型模型的应用宽表层：预计算比率、TopN、分桶，可冗余少量维度属性，口径可追溯到同一星型模型"],
+    ], [0.5, 1.6, 3.4])
 
-    # ============================================================
-    # 4 逻辑设计
-    # ============================================================
-    w = A("4.")
-    w.p("4.1 逻辑结构的表达方式", bold=True, size=11)
-    w.p("逻辑设计以 Kimball 维度模型（星型模型）表达，而不是数据库 E-R 图或纯关系模式枚举：事实表列出维度外键（FK → 维度表主键）、"
-        "退化属性与度量；维度表列出主键与描述属性；DWS 表达为派生聚合事实表，ADS 表达为应用宽表。数据类型、索引与存储参数属于物理设计。", align="justify")
-    w.table(["层", "Schema", "逻辑模型角色", "命名 / 组成"],
-            [["贴源层", "ods", "贴源数据（非维度模型）", "user_behavior_raw / etl_load_log / 视图 v_user_behavior"],
-             ["明细层", "dwd", "星型模型：事务事实表 + 一致性维度", "fact_user_behavior + dim_date/hour/behavior/user/item/category"],
-             ["汇总层", "dws", "派生聚合事实表（按主题域）", "_day_agg / _period_agg / _agg，共 12 张"],
-             ["应用层", "ads", "应用宽表 / 指标表", "业务指标表 + kpi_dict，共 17 张"]],
-            widths=[0.75, 0.65, 2.05, 2.95], caption="表 4-1 分层逻辑模型与命名")
-    w.p("4.2 ODS 层逻辑结构", bold=True, size=11)
-    w.p("ODS 层与源文件六个字段一一对应，不做行为映射、时间转换或数值改写，仅完成格式规范化（去表头、统一换行），用于追溯原始记录；"
-        "时间解析由贴源视图 ods.v_user_behavior 完成，原始文本仍保留在表中。ODS 不套用星型模型。", align="justify")
-    w.table(["字段", "类型", "含义"],
-            [["user_id", "BIGINT", "脱敏用户 ID（原值）"],
-             ["item_id", "BIGINT", "脱敏商品 ID（原值）"],
-             ["behavior_type", "TINYINT", "原始行为编码 1/2/3/4"],
-             ["user_geohash", "NVARCHAR(20)", "原始地理哈希（可为空，不入模）"],
-             ["item_category", "BIGINT", "原始商品类目 ID"],
-             ["event_time_text", "NVARCHAR(20)", "原始时间文本，如 2014-11-18 00"]],
-            widths=[1.5, 1.4, 2.9], caption="表 4-2 ods.user_behavior_raw 逻辑结构（贴源）")
-    w.p("4.3 DWD 层逻辑结构：星型模型", bold=True, size=11)
-    w.p("事实表 dwd.fact_user_behavior 是事务事实表：一行代表一位用户在一个时刻（小时）对一个商品的一个类目执行的一种行为（五元组去重后），"
-        "behavior_cnt 记录同一五元组合并的原始日志条数。它通过 6 个维度外键与一致性维度逻辑关联（数据库不建物理外键，由 ETL 顺序与质检保证）：", align="justify")
-    w.table(["字段 / 角色", "类型", "逻辑说明"],
-            [["user_id / item_id / category_id / behavior_code", "BIGINT / VARCHAR", "维度外键：→ dim_user / dim_item / dim_category / dim_behavior"],
-             ["date_key / hour_key", "INT / TINYINT", "时间维度外键：→ dim_date / dim_hour"],
-             ["event_ts / event_time / dt", "BIGINT / DATETIME2 / DATE", "退化属性（无独立维表），用于明细追溯与时间派生"],
-             ["behavior_cnt", "INT", "可加度量：去重合并后的行为次数"],
-             ["逻辑唯一键", "—", "UK(user_id, item_id, category_id, behavior_code, event_ts)"]],
-            widths=[2.1, 1.2, 3.0], caption="表 4-3 dwd.fact_user_behavior 逻辑结构（事务事实表）")
-    w.p("6 张维度表（主键 + 描述属性）：dim_date（年/月/日/星期/是否周末/周序号）、dim_hour（时段/是否晚高峰）、"
-        "dim_behavior（行为名/漏斗顺序/是否转化）、dim_user（活跃天数、买家层级、RFM 评分与用户分层）、"
-        "dim_item（所属类目、热门标记及热度画像）、dim_category（商品数、热度画像）。"
-        "注意：user_id、item_id、category_id 是维度外键而非退化维度；维度中的计数/评分/标记是画像快照属性，不是事实度量。", align="justify")
-    w.p("4.4 DWS 层：派生聚合事实表", bold=True, size=11)
-    w.p("DWS 的 12 张表是星型模型之上的派生聚合事实表：以 DWD 事务事实为唯一事实来源，按主题域与更粗粒度（日/周期、维度组合）汇总，"
-        "主键由一致性维度键组成（如 (dt, user_id)、(dt, hour_key, behavior_code)），度量为 pv_cnt、buy_cnt、uv 等。"
-        "它们不是维表，也不是 ADS 的简单复制：日粒度表支撑日期筛选与趋势，周期表支撑全周期 KPI、RFM 与复购。", align="justify")
-    w.table(["主题域", "DWS 表", "粒度", "主要度量"],
-            [["流量 / 用户 / 转化", "dws.user_day_agg", "日期 × 用户", "四类行为次数、行为总数、首末时间"],
-             ["商品", "dws.item_day_agg", "日期 × 商品", "PV、加购、购买、购买人数、UV"],
-             ["商品 / 转化", "dws.category_day_agg", "日期 × 类目", "PV、加购、购买、UV、购买 UV"],
-             ["流量", "dws.hour_behavior_agg", "日期 × 小时 × 行为", "行为次数、UV"],
-             ["转化 / 用户", "dws.funnel_day_agg", "日期", "各环节去重用户数"],
-             ["用户", "dws.user_period_agg", "用户（全周期）", "活跃天数、购买次数、购买天数"],
-             ["商品 / 类目", "dws.item_period_agg / category_period_agg", "商品 / 类目（全周期）", "PV、加购 UV、购买 UV"],
-             ["商品 / 转化", "dws.cart_abandon_item_agg", "商品", "加购 UV、购买 UV、加购未购 UV"]],
-            widths=[1.1, 2.0, 1.3, 1.85], caption="表 4-4 DWS 主题汇总表（派生聚合事实）")
-    w.p("4.5 ADS 层：应用宽表与指标表", bold=True, size=11)
-    w.p("ADS 层共 17 张应用表，由 DWD/DWS 加工，直接对应看板页面与图表，可反规范化冗余少量维度属性并预计算比率、TopN、分桶，"
-        "包括 overview_daily（大盘日报）、funnel_overall / funnel_daily（漏斗）、retention_daily（留存）、repurchase_summary / repurchase_dist（复购）、"
-        "top_items / category_kpi / category_top_items（商品类目）、hour_trend / weekday_trend（时间）、user_segment / buyer_level_dist（用户分层）、"
-        "cart_no_buy_items（加购未购）、behavior_mix、user_activity_dist、kpi_dict（指标字典）。ADS 的指标口径全部来自同一套星型事实与一致性维度。",
-        align="justify")
+    w = section("4.")
+    w.sub("4.1 分层逻辑结构")
+    w.table("表 4-1 分层职责与表数量", ["层", "表数", "主要对象与职责"], [
+        ["ODS", counts["ODS"], "原始六字段行为表、ETL 装载日志表"],
+        ["DWD", counts["DWD"], "1 张小时粒度行为事实表、6 张维度表"],
+        ["DWS", counts["DWS"], "用户、商品、类目、时段的日及全周期汇总"],
+        ["ADS", counts["ADS"], "大盘、行为到达、留存、复购、排行和 KPI 字典"],
+    ], [0.6, 0.5, 3.9])
+    w.sub("4.2 原始表与事实表")
+    w.table("表 4-2 ODS 原始字段", ["字段", "类型", "含义"], [
+        ["user_id / item_id", "BIGINT", "脱敏用户和商品编号"],
+        ["behavior_type", "TINYINT", "1 浏览、2 收藏、3 加购、4 购买"],
+        ["user_geohash", "NVARCHAR(20)", "地理哈希，可缺失"],
+        ["item_category", "BIGINT", "脱敏商品类目编号"],
+        ["event_time_text", "NVARCHAR(20)", "原始北京时间文本，精确到小时"],
+    ], [1.7, 1.1, 2.2])
+    w.table("表 4-3 DWD 行为事实表", ["字段", "类型", "逻辑含义"], [
+        ["user_id / item_id / category_id", "BIGINT", "用户、商品、类目维度引用"],
+        ["behavior_code", "VARCHAR(10)", "pv、fav、cart、buy"],
+        ["event_ts", "BIGINT", "由源时间解析的 Unix 秒数，仍仅有小时精度"],
+        ["event_time / dt", "DATETIME2 / DATE", "北京时间小时及日期"],
+        ["date_key / hour_key", "INT / TINYINT", "日期键与小时键"],
+        ["behavior_cnt", "INT", "该小时粒度组合的原始记录次数"],
+    ], [1.7, 1.1, 2.2])
+    w.sub("4.3 汇总表及数据依赖")
+    w.p("DWS 的 user_day_agg、item_day_agg、category_day_agg 和 hour_behavior_agg 分别按用户日、商品日、类目日、日期小时行为汇总；funnel_day_agg 保存日行为到达人数。user_period_agg、item_period_agg、category_period_agg、hour_agg、weekday_agg、behavior_period_agg 和 cart_abandon_item_agg 提供全周期与专项汇总，共 12 张表。")
+    w.p("用户、商品及类目维度的画像属性来自 DWS 周期汇总，因此实际执行顺序为 DWD 基础时间与行为维度、DWD 事实、DWS、画像维度回灌、ADS。此依赖不是循环计算：DWS 从事实表直接汇总，画像维度在 ADS 分析前完成加载。")
 
-    # ============================================================
-    # 5 物理设计
-    # ============================================================
-    w = A("5.")
-    w.p("5.1 部署环境", bold=True, size=11)
-    w.table(["项目", "配置"],
-            [["操作系统", "Windows 11 Home"],
-             ["数据库", "Microsoft SQL Server 2019 Developer Edition (15.0.2000.5)"],
-             ["认证方式", "Windows 身份认证（Trusted Connection）"],
-             ["开发语言", "Python 3（pyodbc、python-docx、matplotlib）"],
-             ["批量装载", "T-SQL BULK INSERT（pyodbc 执行，TABLOCK 批量模式）"],
-             ["可视化", "ECharts 5.5.1 + 原生 HTML/CSS/JavaScript"]],
-            widths=[1.3, 4.3], caption="表 5-1 运行与开发环境")
-    w.p("5.2 Schema 隔离", bold=True, size=11)
-    w.p("在 taobao_dw 数据库中建立 ods、dwd、dws、ads 四个 Schema，与分层一一对应，通过 Schema 实现逻辑隔离与权限控制。",
-        align="justify")
-    w.p("5.3 索引与存储设计", bold=True, size=11)
-    w.bullet("事实表 dwd.fact_user_behavior 建立聚集列存储索引（Clustered Columnstore Index），适合百万级数据的聚合扫描；")
-    w.bullet("DWS 与 ADS 表以业务主键建立聚集索引（如 dt + user_id、dt、rank_no），保证查询与去重性能；")
-    w.bullet("维度表以自然键（user_id、item_id、category_id、date_key）为主键；")
-    w.bullet("大表采用 BULK INSERT 的 BATCHSIZE=1000000 与 TABLOCK 提示，降低日志开销；")
-    w.bullet("当前数据集为固定 31 天历史区间，采用全量批次装载，未做物理分区；生产环境可按 dt 建立分区函数与分区方案，"
-             "实现分区裁剪与按日增量更新；")
-    w.bullet("日期维与小时维为小表，全量常驻内存。")
-    w.p("5.4 ETL 调度方式", bold=True, size=11)
-    w.p("采用离线 T+1 批处理模式：每日按固定流程执行“数据准备 → DDL → ODS → DWD → DWS → ADS → 质检 → 导出”。"
-        "项目提供 etl/run_all.py 一键编排，各步骤幂等（重复执行结果一致），失败时终止并记录日志。当前数据集为固定历史区间，"
-        "因此采用全量重跑；在真实生产环境中可按 dt 分区改为按日增量。", align="justify")
+    w = section("5.")
+    w.sub("5.1 部署与存储")
+    runtime = exports["meta"].get("runtime", {})
+    w.table("表 5-1 本次运行环境", ["组件", "实际环境或用途"], [
+        ["操作系统", runtime.get("platform", "Windows")],
+        ["数据库", "SQL Server " + runtime.get("sql_server", "2019") + "，Windows 身份认证"],
+        ["Python", runtime.get("python", "3") + "，pyodbc、标准库负责离线流程"],
+        ["数据库驱动", runtime.get("odbc_driver", "ODBC Driver 17 for SQL Server")],
+        ["可视化", "本地 ECharts、原生 HTML/CSS/JavaScript"],
+        ["报告", "python-docx，复用课程模板，读取已校验导出数据"],
+    ], [1, 4])
+    w.p("物理上在 taobao_dw 数据库内以四个 Schema 隔离分层。ODS 采用 BULK INSERT、TABLOCK 与每批 1,000,000 行的批量装载参数。DWD 事实表使用聚集列存储索引，以支持全表聚合扫描；维度表以自然键为主键，DWS 与 ADS 按各自业务粒度设置主键或索引。")
+    w.p("当前数据为固定 31 天区间，不建立物理分区和增量水位。重跑会清空或重建相应业务表，再按固定依赖加载；装载日志和运行时间属于审计信息，不要求重复运行完全相同。数据库服务账户需要读取项目 data 目录中的 CSV。")
+    w.sub("5.2 可迁移性与性能验证")
+    w.p("DW_SERVER、DW_DATABASE、DW_ODBC_DRIVER 统一控制连接；SQL 文件执行器会将初始化和各脚本中的默认数据库名称替换为配置值。文件路径相对项目根目录计算，报告模板也从项目内读取，不依赖原作者的个人路径。")
+    w.p(f"本机完整运行记录为 logs/{run_name}，从开始到导出完成耗时约 {elapsed:.0f} 秒。该时间包括缓存 ZIP 校验、预处理、数据库重建与装载、分层计算、质检和导出，不包含首次公网下载耗时。此前的分步运行与此次完整重跑均使用同一真实数据，关键 KPI、到达人数、用户分层和活跃天数分布用于重复性核对。")
+    w.table("表 5-2 本次主要阶段耗时", ["执行阶段", "耗时（秒）"], [[name, seconds] for name, seconds in phases if any(key in name for key in ["prepare", "load_ods", "21_dwd", "31_dws", "22_dwd", "41_ads", "quality", "export"])], [4, 1])
 
-    # ============================================================
-    # 6 系统实现
-    # ============================================================
-    w = A("6.")
-    w.p("本章介绍系统实现，包括开发工具与部署平台、数据来源、ETL 流程、数据分层与 KPI 体系。", align="justify")
+    w = section("6.")
+    w.p("本章按开发工具、数据来源、ETL、数据分层与 KPI 说明具体实现。实现结果与后续看板、报告均来自同一次经过质量检查的数据导出，不使用手工填写的业务指标。")
 
-    # 6.1
-    w = A("6.1")
-    w.p("开发工具与部署平台如下表所示：", align="justify")
-    w.table(["类别", "工具/组件", "用途"],
-            [["数据获取", "curl + Python ThreadPoolExecutor", "分片并行下载并校验 zip"],
-             ["数据预处理", "Python（zipfile、Counter）", "解压、格式规范化、数据探查与 Profile"],
-             ["数据装载", "BULK INSERT（pyodbc）", "高速批量导入 ODS"],
-             ["ETL 加工", "T-SQL（SQL Server）", "DWD/DWS/ADS 分层加工"],
-             ["质量校验", "Python + pyodbc", "19 项一致性校验"],
-             ["数据导出", "Python（json）", "生成看板 JSON 与 bundle.js"],
-             ["可视化", "ECharts 5.5.1", "静态看板（无需服务器）"],
-             ["版本管理", "Git（可选）", "脚本与文档版本控制"]],
-            widths=[1.3, 2.3, 2.2], caption="表 6-1 开发工具与平台")
+    w = section("6.1")
+    w.p("Python 负责数据下载、ZIP 校验、格式规范化、流程编排、质量检查和 JSON 导出；SQL Server 执行 T-SQL 分层加工；ECharts 在浏览器中读取 bundle.js 并渲染静态看板。数据库驱动和数据处理依赖列入 requirements.txt，浏览器回归测试依赖列入 requirements-dev.txt。")
+    w.code("python -m venv .venv\n.venv\\Scripts\\python -m pip install -r requirements-dev.txt\n.venv\\Scripts\\python -m playwright install chromium\n.venv\\Scripts\\python etl/run_all.py\n.venv\\Scripts\\python -m unittest discover -s tests -v")
 
-    # 6.2
-    w = A("6.2")
-    w.p("数据来源为阿里天池公开数据集《淘宝移动端用户行为数据集》（tianchi_mobile_recommend_train_user），原始数据来自淘宝 App "
-        f"在 {(date_min or '-')[:10]} 至 {(date_max or '-')[:10]} 期间的用户行为日志，时间粒度为小时。项目通过公开镜像获取原始 zip 文件，"
-        "使用 HTTP Range 分片并行下载并拼接，下载完成后按字节数校验完整性，确保数据真实可靠、未经过人为构造。"
-        "源数据包含 user_id、item_id、behavior_type、user_geohash、item_category、time 六个字段，ODS 层原样保留全部字段（含 user_geohash，"
-        "以支持追溯）；行为编码 1/2/3/4 映射为浏览/收藏/加购/购买、时间文本解析均在 DWD 层完成。", align="justify")
-    w.table(["项目", "内容"],
-            [["数据集", "淘宝移动端用户行为（阿里天池）"],
-             ["原始行数", num(PROFILE.get("rows_read"))],
-             ["入仓行数", num(rows_total)],
-             ["用户数", num(users_total)],
-             ["商品数", num(items_total)],
-             ["类目数", num(cats_total)],
-             ["时间范围", f"{date_min or '-'} ~ {date_max or '-'}"],
-             ["行为类型", "1=pv（浏览）、2=fav（收藏）、3=cart（加购）、4=buy（购买）"]],
-            widths=[1.4, 4.2], caption="表 6-2 数据来源与规模")
-    w.p("预处理规则：按原始六字段原样输出 CSV，仅去表头、CRLF→LF、去首尾空白，并跳过字段数不为 6 的畸形行；"
-        "同时逐行完成数据探查，统计空值、非法行为编码、不可解析时间、越界时间、行为占比与去重实体数，结果写入 data_profile.json，"
-        "不修改任何原始数值，不生成虚构记录。", align="justify")
+    w = section("6.2")
+    w.p("数据文件来自 Kaggle 公开镜像 yijiajia/taobao-userbehavior 的固定版本 1，镜像内容标识为 tianchi_mobile_recommend_train_user。报告记录的是获取渠道与可校验文件，不把镜像标签视为已经独立验证原始采集真实性的充分证据。[5]")
+    w.p("下载地址：" + source["source_url"])
+    w.p(f"压缩包字节数：{num(source['bytes'])}；已通过 ZIP 成员 CRC 检查。来源审计位于 data/taobao_behavior_sample.source.json，文件 SHA-256 为：", keep=True)
+    w.code(source["sha256"])
+    w.p(f"预处理共读取 {num(profile['rows_read'])} 行，ODS 接收 {num(profile['rows_kept'])} 行，格式或值异常剔除 {sum(profile['invalid_rows'].values())} 行；DWD 条件剔除 {profile['dwd_rejected_rows']} 行。源时间范围为 {profile['min_time_utc8']} 至 {profile['max_time_utc8']}，按北京时间解释，不将其直接作为 UTC 时间。")
+    w.table("表 6-1 数据探查结果", ["项目", "实测结果"], [
+        ["用户 / 商品 / 类目", f"{num(profile['unique_users'])} / {num(profile['unique_items'])} / {num(profile['unique_categories'])}"],
+        ["原始记录 / 小时粒度组合", f"{num(total)} / {num(fact_count)}"],
+        ["浏览 / 收藏", f"{num(profile['behavior_rows']['1'])} / {num(profile['behavior_rows']['2'])}"],
+        ["加购 / 购买", f"{num(profile['behavior_rows']['3'])} / {num(profile['behavior_rows']['4'])}"],
+        ["地理哈希缺失", f"{num(profile['profile']['empty_user_geohash'])}（{pct(profile['profile']['empty_user_geohash']/total)}）"],
+        ["非法行为 / 时间异常 / 时间越界", f"{profile['profile']['invalid_behavior_type']} / {profile['profile']['invalid_time']} / {profile['profile']['out_of_range_time']}"],
+    ], [2, 3])
+    w.p("地理哈希缺失比例较高且没有可靠地理维表，因此仅在 ODS 中保留，不构造地域标签。商品和类目只展示脱敏编号，不补造名称。")
 
-    shares = PROFILE.get("behavior_shares", {})
-    beh_map = PROFILE.get("behavior_rows", {})
-    prof = PROFILE.get("profile", {})
-    dwd_fact_rows = layer_map.get("DWD-fact")
-    dup_merged = (rows_total - dwd_fact_rows) if rows_total and dwd_fact_rows else None
-    dup_share = (dup_merged / rows_total) if dup_merged and rows_total else None
-    geo_missing = prof.get("empty_user_geohash", 0)
-    geo_share = (geo_missing / rows_total) if rows_total else None
-    w.p("数据探查结果如下表所示：", bold=True, size=11)
-    w.table(["探查项", "结果", "说明"],
-            [["总记录数", num(PROFILE.get("rows_read")), "原始日志行数（去表头后）"],
-             ["去重用户数", num(users_total), "user_id 去重"],
-             ["去重商品数", num(items_total), "item_id 去重"],
-             ["去重类目数", num(cats_total), "item_category 去重"],
-             ["行为占比 · 浏览", f'{num(beh_map.get("1"))}（{pct(shares.get("1"))}）', "原始编码 1，pv"],
-             ["行为占比 · 收藏", f'{num(beh_map.get("2"))}（{pct(shares.get("2"))}）', "原始编码 2，fav"],
-             ["行为占比 · 加购", f'{num(beh_map.get("3"))}（{pct(shares.get("3"))}）', "原始编码 3，cart"],
-             ["行为占比 · 购买", f'{num(beh_map.get("4"))}（{pct(shares.get("4"))}）', "原始编码 4，buy"],
-             ["时间范围", f"{date_min or '-'} ~ {date_max or '-'}", "北京时间，小时粒度，覆盖 31 天"],
-             ["空值分布", f"user_geohash {num(geo_missing)}（{pct(geo_share)}）；类目 0；时间 0", "空值仅出现在地理哈希"],
-             ["异常时间分布", "不可解析 0；越界 0", "全部落在 2014-11-18 ~ 2014-12-18"],
-             ["异常行为编码", str(prof.get("invalid_behavior_type", 0)), "全部属于 1/2/3/4"],
-             ["字段数异常行", num(PROFILE.get("invalid_rows", {}).get("bad_field_count", 0)), "每行均为 6 个字段"],
-             ["重复日志", f"{num(dup_merged)}（{pct(dup_share)}）", "五元组完全相同，DWD 合并并计入 behavior_cnt"]],
-            widths=[1.5, 2.4, 2.0], caption="表 6-3 原始数据探查结果")
-    w.p(f"探查结论：数据整体质量良好——无非法行为编码、无不可解析或越界时间，关键字段无缺失；user_geohash 缺失约 {pct(geo_share)}，"
-        f"且与主题分析关联较弱，故仅保留在 ODS 不参与建模。约 {pct(dup_share)} 的记录为完全重复日志，说明同一用户在同一小时对同一商品存在重复上报，"
-        "DWD 采用五元组去重并以 behavior_cnt 保量，既避免重复放大指标，又不丢失真实行为次数。"
-        f"行为构成以浏览为主（{pct(shares.get('1'))}），收藏、加购、购买依次递减，符合电商漏斗的基本规律，为转化分析提供了合理基线。",
-        align="justify")
+    w = section("6.3")
+    w.image("etl_flow.png", "图 6-1 离线 ETL 执行流程")
+    for text in [
+        "（1）下载与校验：探测远端真实长度，分片响应必须与 Range 匹配，拒绝 HTML 页面；拼接后校验 ZIP CRC 并记录 SHA-256。复用缓存时核对原来源、长度与哈希，不用新的 URL 覆盖旧文件的来源记录。",
+        "（2）预处理：去除表头、统一换行与字段首尾空白，校验字段数量和数字类型；保留同小时多次行为，独立统计 DWD 入口将剔除的记录及原因。",
+        "（3）ODS 装载：将六字段 CSV 批量装入原始表，写入装载行数、状态和耗时。ODS 保留原始行为编码和时间文本；贴源视图负责派生可供后续加工的时间戳。",
+        "（4）DWD 加工：映射四类行为、检查 ID 与时间范围；按声明的小时粒度分组，以 COUNT(*) 写入 behavior_cnt，然后建立列存索引。",
+        "（5）DWS 与维度回灌：计算用户、商品、类目、时段的日及周期汇总；基于最近活跃、活跃天数、购买次数进行评分，并以 user_id 打破并列排序，保证重复执行一致。",
+        "（6）ADS 与导出：生成 17 张应用表、执行分层质量检查，再导出 JSON 和 bundle.js。浏览器自选区间的用户指标从用户日明细重新去重计算。",
+    ]:
+        w.p(text)
+    w.sub("6.3.1 质量对账与失败处理")
+    w.p(f"本次质量检查为 {quality['passed']}/{quality['total_checks']} 项通过，失败 {quality['failed']} 项。检查不仅比较数量大小，还要求“ODS 行数 = DWD 行为次数 + 经过审计的清洗剔除行数”；小时粒度合并只减少存储行数，不减少行为次数。还检查粒度唯一、六个维度引用、日期覆盖、活动分桶和留存字典口径。")
+    w.table("表 6-2 本次质量检查结果", ["检查项", "结果"], [[check["name"], check["status"]] for check in quality["checks"]], [4, 1])
 
-    # 6.3
-    w = A("6.3")
-    w.p("ETL 主流程如下图所示，由 etl/run_all.py 一键编排：", align="justify")
-    w.image("etl_flow.png", 5.6, "图 6-1 ETL 主流程")
-    w.p("（1）数据获取与预处理：下载 zip 后解压，按原始六字段原样输出标准 LF 换行 CSV，同时生成 data_profile.json 记录行数、去重实体数、"
-        "行为占比、空值与异常时间分布等探查信息；", align="justify")
-    w.p("（2）ODS 装载：先 TRUNCATE 再通过 pyodbc 执行 T-SQL BULK INSERT，将六字段原文批量导入 ods.user_behavior_raw，"
-        "写入 ods.etl_load_log 记录装载行数、耗时与状态；", align="justify")
-    w.p("（3）DWD 加工：通过贴源视图 ods.v_user_behavior 将小时文本按 UTC+8 解析为时间戳；在明细层将行为编码 1/2/3/4 映射为 pv/fav/cart/buy，"
-        "剔除非法 ID 与不可解析时间，并限定在 2014-11-18 ~ 2014-12-18；按 user_id、item_id、category_id、behavior_type、event_ts "
-        "五元组精确去重，behavior_cnt 记录合并次数；最后建立聚集列存储索引；", align="justify")
-    w.p("（4）DWS 汇总：按日期、小时、用户、商品、类目、周期等粒度计算轻聚合指标；加购未购通过“加购用户左连接购买用户”识别；",
-        align="justify")
-    w.p("（5）维度回灌：dim_user 使用 NTILE(4) 对最近活跃、活跃天数、购买次数打分，生成 RFM 分层与买家层级；", align="justify")
-    w.p("（6）ADS 应用：生成 17 张指标宽表与 KPI 字典；", align="justify")
-    w.p("（7）质量校验与导出：执行 19 项一致性检查，输出 quality_report.json，并将 ADS 数据导出为 JSON 与 bundle.js。",
-        align="justify")
-    if qc_total:
-        w.p(f"本次质检共 {qc_total} 项，通过 {qc_pass} 项，失败 {qc_fail} 项。校验内容包括 ODS 原始行为编码与时间可解析性、"
-            f"ODS/DWD/DWS 行为总数一致性、事实表关键字段非空、维度主键唯一、转化率/留存率/复购率值域、日期连续性等。", align="justify")
+    w = section("6.4")
+    w.image("architecture.png", "图 6-2 四层数仓架构")
+    w.table("表 6-3 主要对象的实测行数", ["对象", "行数"], [
+        [name, num(layers[name])] for name in [
+            "ods.user_behavior_raw", "dwd.fact_user_behavior", "dwd.dim_user", "dwd.dim_item",
+            "dwd.dim_category", "dws.user_day_agg", "dws.item_day_agg", "dws.category_day_agg",
+            "dws.hour_behavior_agg", "ads.overview_daily", "ads.funnel_overall", "ads.user_activity_dist",
+        ]
+    ], [3.5, 1.5])
+    w.p("看板的表数量由 sys.tables、sys.schemas 和 sys.partitions 枚举全部分层对象得到，不能把少数导出用于画图的表当作该层全部表。ODS 装载日志计入表数量，但不计入原始行为日志总数。")
 
-    # 6.4
-    w = A("6.4")
-    w.p("系统采用 ODS-DWD-DWS-ADS 四层架构，各层职责与规模如下：", align="justify")
-    w.image("architecture.png", 5.6, "图 6-2 数据仓库分层架构")
-    w.table(["层 / 表", "行数", "职责"],
-            [["ODS · user_behavior_raw", num(layer_map.get("ODS")), "原始日志原样落地"],
-             ["DWD · fact_user_behavior", num(layer_map.get("DWD-fact")), "清洗去重后的事务事实"],
-             ["DWD · dim_user / dim_item / dim_category",
-              f'{num(layer_map.get("DWD-dim_user"))} / {num(layer_map.get("DWD-dim_item"))} / {num(layer_map.get("DWD-dim_category"))}',
-              "一致性维度与画像"],
-             ["DWS · user_day_agg", num(layer_map.get("DWS-user_day")), "用户日行为汇总"],
-             ["DWS · item_day_agg", num(layer_map.get("DWS-item_day")), "商品日汇总"],
-             ["DWS · category_day_agg", num(layer_map.get("DWS-category_day")), "类目日汇总"],
-             ["DWS · hour_behavior_agg", num(layer_map.get("DWS-hour_behavior")), "小时 × 行为汇总"],
-             ["DWS · funnel_day_agg", num(layer_map.get("DWS-funnel_day")), "日漏斗用户数"],
-             ["DWS · user_period_agg", num(layer_map.get("DWS-user_period")), "用户全周期画像"],
-             ["ADS · overview_daily", num(layer_map.get("ADS-overview_daily")), "大盘日报"],
-             ["ADS · funnel_overall", num(layer_map.get("ADS-funnel_overall")), "整体漏斗"],
-             ["ADS · top_items / category_kpi",
-              f'{num(layer_map.get("ADS-top_items"))} / {num(layer_map.get("ADS-category_kpi"))}',
-              "商品与类目 TopN"],
-             ["ADS · hour_trend", num(layer_map.get("ADS-hour_trend")), "24 小时趋势"],
-             ["ADS · user_segment", num(layer_map.get("ADS-user_segment")), "RFM 分层"]],
-            widths=[2.6, 1.0, 1.9], caption="表 6-4 各层核心表行数")
+    w = section("6.5")
+    w.table("表 6-4 核心 KPI 口径", ["指标", "本次值", "定义"], [
+        ["浏览次数 PV", num(kpis["pv_total"]["kpi_value"]), "pv 的 behavior_cnt 合计"],
+        ["活跃用户 UV", num(kpis["uv_total"]["kpi_value"]), "周期内任意行为用户去重"],
+        ["购买用户", num(kpis["buyer_uv"]["kpi_value"]), "周期内 buy 用户去重"],
+        ["购买日志次数", num(kpis["buy_total"]["kpi_value"]), "buy 的 behavior_cnt 合计，不等于订单数"],
+        ["用户购买率", pct(kpis["buyer_rate"]["kpi_value"]), "购买用户 / 活跃用户"],
+        ["浏览用户购买覆盖率", pct(kpis["pv_to_buy"]["kpi_value"]), "同时浏览且购买用户 / 浏览用户"],
+        ["加权次日留存率", pct(weighted_ret), "各观察日次日回访人数合计 / 当日活跃人数合计"],
+        ["购买日志复购率", pct(rep["repurchase_rate"]), "购买日志次数≥2 的用户 / 购买用户"],
+    ], [1.4, 0.9, 2.7])
+    w.p("行为到达采用嵌套集合：浏览用户；有浏览且发生收藏、加购或购买的用户；有浏览且发生加购或购买的用户；有浏览且购买的用户。各层不要求同一商品，也不判断先后，因此不是顺序漏斗，不能解释为用户必然先收藏再加购。")
+    w.p("用户分层的三个评分分别来自最近活跃日期、活跃天数和购买日志次数。购买次数不是金额，分层名称采用“高活跃高频买家”“活跃低频买家”等可由现有数据支撑的表述，不把这些结果称作标准金额型 RFM 或直接等同客户营收价值。")
+    w.p("自选区间的类目与小时图基于日汇总，人数指标明确标为活跃人日、购买人日，加权日购买率为二者之比；全周期图使用 ADS 周期去重人数。这两种指标不能直接当成同一口径比较。商品购买/浏览次数比与用户购买率也属于不同指标。")
 
-    # 6.5
-    w = A("6.5")
-    w.p("KPI 体系统一在 ADS 层计算并写入 ads.kpi_dict，保证看板、报告、SQL 查询口径一致。核心指标如下：", align="justify")
-    if kpi_rows:
-        w.table(["指标", "取值", "单位", "口径定义"], kpi_rows,
-                widths=[1.3, 0.9, 0.5, 2.9], caption="表 6-5 KPI 口径字典")
-    w.p("主要指标计算公式：", bold=True)
-    w.bullet("PV = Σ 行为类型为 pv 的行为次数；UV = 周期内有任意行为的去重用户数；")
-    w.bullet("购买转化率 = 购买用户数 / 活跃用户数；")
-    w.bullet("环节转化率 = 下一环节去重用户数 / 上一环节去重用户数（浏览→收藏→加购→购买）；")
-    w.bullet("次日留存率 = 次日仍活跃用户数 / 当日活跃用户数；")
-    w.bullet("复购率 = 购买次数 ≥ 2 的用户数 / 购买用户数；")
-    w.bullet("加购未购用户数 = 加购用户数 − 加购用户中购买该商品的用户数。")
+    w = section("7.")
+    w.sub("7.1 看板实现与大盘分析")
+    w.p("看板包含数仓概览、大盘概览、行为到达、留存复购、商品类目和用户时段六页。ECharts 与数据均保存在本地，直接打开 dashboard/index.html 即可查看，也可使用 Python 静态 HTTP 服务；日期筛选可通过输入框或 URL 参数指定。")
+    w.p(f"全周期 PV 为 {num(kpis['pv_total']['kpi_value'])}，活跃用户 {num(kpis['uv_total']['kpi_value'])}，购买用户 {num(kpis['buyer_uv']['kpi_value'])}，用户购买率 {pct(kpis['buyer_rate']['kpi_value'])}。PV 最高的日期为 {str(top_day['dt'])[:10]}，PV {num(top_day['pv_cnt'])}，当日用户购买率 {pct(top_day['buyer_rate'])}。历史日志与活动日期的对应属于描述性发现，不能仅凭单一峰值作因果结论。")
+    w.image("shot_dashboard.png", "图 7-1 本次数据导出后的大盘页面")
+    w.sub("7.2 行为到达与日期筛选验证")
+    w.table("表 7-1 全周期行为到达人数", ["层级", "用户数", "占浏览用户比例"], [[row["step_name"], num(row["user_cnt"]), pct(row["conv_from_first"])] for row in exports["funnel_overall"]], [2, 1, 2])
+    w.p(f"选择 2014-12-12 单日时，页面应显示浏览 {num(daily_dec12['pv_uv'])} 人、收藏及更深 {num(daily_dec12['fav_uv'])} 人、加购及更深 {num(daily_dec12['cart_uv'])} 人、购买 {num(daily_dec12['buy_uv'])} 人，与 SQL 日报一致。跨日筛选按用户在区间内的行为重新聚合，不能继续显示全周期数据。")
+    w.image("shot_funnel.png", "图 7-2 行为到达分析页面")
+    w.sub("7.3 留存复购与活跃程度")
+    w.p(f"全周期加权次日留存率为 {pct(weighted_ret)}；购买用户 {num(rep['buyer_uv'])} 人，其中购买日志次数不少于 2 次的用户 {num(rep['repurchase_uv'])} 人，复购率 {pct(rep['repurchase_rate'])}。由于购买行为没有订单号，同小时多条 buy 也无法识别是否同一订单，结果应按购买日志解释。")
+    w.table("表 7-2 全周期活跃天数分布", ["活跃天数", "用户数", "比例"], [[row["active_days_bucket"], num(row["user_cnt"]), pct(row["user_ratio"])] for row in exports["activity_dist"]], [2, 1, 2])
+    w.p("活跃天数明确区分 8—9、10—19 和 20 天及以上，避免将更长期活跃用户归入 8—9 天。针对 2014-11-18 至 2014-12-17 的独立回归检查，8—9 天活跃用户为 433 人，至少 10 天活跃用户为 8,576 人。")
+    w.image("shot_retention.png", "图 7-3 次日留存趋势图")
+    w.sub("7.4 商品类目与用户时段")
+    w.p(f"全周期类目 #{top_category['category_id']} 的 PV 排名最高，为 {num(top_category['pv_cnt'])}；商品 #{top_item['item_id']} 位于购买次数排行首位，购买日志次数为 {num(top_item['buy_cnt'])}。类目柱条支持下钻查看候选 Top 商品，商品编号和类目编号均为脱敏值。")
+    w.p("自选区间的商品与类目榜单基于导出的候选集重排，而非扫描全部商品；候选集来自日 TopN、全周期购买及加购阈值、头部类目商品。展示结果应解释为候选集内排名，不能保证任意筛选区间的全库精确 TopN。“加购未购”指区间内同用户同商品有加购而没有购买，不判断行为先后，不等同严格弃单率。")
+    w.image("shot_product.png", "图 7-4 商品购买日志次数排行")
+    w.p(f"24 小时汇总中，{top_hour['hour_key']} 时 PV 最高，为 {num(top_hour['pv_cnt'])}，占全天 PV {pct(top_hour['pv_share'])}。该结果可用于提出晚间投放实验的假设；是否能提升真实销售仍需额外的活动或实验数据验证。")
+    w.table("表 7-3 活跃与购买行为分层", ["分层", "用户数", "占比", "人均购买日志次数"], [[row["segment_name"], num(row["user_cnt"]), pct(row["user_ratio"]), f"{row['avg_buy']:.2f}"] for row in exports["user_segment"]], [2, 0.8, 0.8, 1.4])
+    w.image("shot_user.png", "图 7-5 用户行为分层图表")
+    w.sub("7.5 跨主题分析")
+    cross = exports["cross_theme"]
+    seg_rows = sorted(cross["segments"], key=lambda r: (r["segment_order"], r["rn"]))
+    top_by_seg = []
+    for seg_order in sorted({r["segment_order"] for r in seg_rows}):
+        rows = [r for r in seg_rows if r["segment_order"] == seg_order and r["rn"] == 1]
+        if rows:
+            r = rows[0]
+            top_by_seg.append([r["user_segment"], "#" + str(r["category_id"]), num(r["behavior_cnt"]), pct(r["behavior_cnt"] / r["segment_total"] if r["segment_total"] else 0)])
+    if top_by_seg:
+        w.table("表 7-4 各用户人群互动最多的类目（跨主题：用户 × 商品）", ["用户分层", "首位类目", "互动次数", "占该组行为比例"], top_by_seg, [1.4, 0.8, 0.9, 1.0])
+    low_cats = cross["categories"]
+    if low_cats:
+        r = low_cats[0]
+        w.p(f"商品 × 转化：在全库 PV 前 100 类目中，筛选 PV 不低于均值、购买率低于均值的类目，购买率最低的是类目 #{r['category_id']}：PV {num(r['pv_cnt'])}，活跃用户 {num(r['uv'])}，购买用户 {num(r['buyer_uv'])}，购买率 {pct(r['buyer_rate'])}，低于前 100 类目等权均值 {pct(r['avg_rate'])}。该结果只提示继续下钻商品排查，不能据此归因于价格或页面质量。")
+    hours = cross["hours"]
+    if hours:
+        top_h = max(hours, key=lambda r: r["pv_cnt"])
+        top_br = max(hours, key=lambda r: r["buyer_rate"] or 0)
+        w.p(f"流量 × 转化：按小时分别去重后，{top_h['hour_key']} 时 PV 最高（{num(top_h['pv_cnt'])}，购买率 {pct(top_h['buyer_rate'])}），购买率最高的是 {top_br['hour_key']} 时（{pct(top_br['buyer_rate'])}）。跨小时用户会重复出现，不能把 24 小时活跃人数相加当作全期人数。")
+    w.p("跨主题分析固定使用全周期画像；三个结果集与 dashboard/index.html#cross 和 sql/50_subject_analysis_examples.sql 一致，可由数据库只读查询复核。")
+    w.sub("7.6 功能验收")
+    w.p("浏览器回归检查覆盖六页渲染、单日到达人数、活跃天数分桶和分层表数量。下载测试以独立的本地 HTTP Range 服务构造正常 ZIP 与 HTML 响应，检验完整性和来源缓存保护；这些仅为测试输入，不进入生产数据。数据库配置和审计文件缺失也有独立的失败场景检查。实际测试命令与质量报告保存在项目中，便于复验。")
 
-    # ============================================================
-    # 7 多维分析与可视化
-    # ============================================================
-    w = A("7.")
-    w.p("7.1 看板技术实现", bold=True, size=11)
-    w.p("看板为纯静态单页应用（SPA），由 index.html、style.css、app.js 与 echarts.min.js 组成，数据通过 bundle.js 注入 window.DW_DATA。"
-        "由于不依赖后端服务，直接用浏览器打开 index.html 即可访问，便于答辩演示；同时保留 fetch JSON 的加载分支，便于部署到静态服务器。"
-        "看板包含“数仓概览、大盘概览、转化漏斗、留存复购、商品类目、用户时段”六个页面，支持开始/结束日期筛选和类目→商品下钻、上卷返回。",
-        align="justify")
-    w.p("7.2 大盘概览", bold=True, size=11)
-    w.p(f"统计周期内，平台共产生 PV {num(pv_sum)} 次、行为 {num(beh_sum)} 次、购买 {num(buy_sum)} 次；活跃用户 {num(uv_total)} 人，"
-        f"其中购买用户 {num(buyer_uv_total)} 人，购买转化率 {pct(buyer_rate)}，人均 PV {dec(pv_per_uv)} 次。"
-        f"一周中 {wd_peak[0]} 的访问量最高（PV {num(wd_peak[1])}），说明周内存在明显的访问节律。", align="justify")
-    w.image("shot_dashboard.png", 5.7, "图 7-1 大盘概览页面")
-    w.p("7.3 转化漏斗", bold=True, size=11)
-    if funnel_rows:
-        w.p(f"周期内去重用户共 {funnel_rows[0][2]} 人产生浏览行为，最终 {funnel_rows[-1][2]} 人产生购买行为，"
-            f"整体浏览→购买转化率为 {funnel_rows[-1][4]}。各环节去重用户数与转化率如下表：", align="justify")
-        w.table(["步骤", "环节", "去重用户数", "环节转化率", "相对浏览转化率"], funnel_rows,
-                widths=[0.6, 1.0, 1.3, 1.2, 1.4], caption="表 7-1 整体转化漏斗（到达口径）")
-    else:
-        w.p("漏斗数据尚未生成。", align="justify")
-    w.image("shot_funnel.png", 5.7, "图 7-2 转化漏斗页面")
-    w.p("7.4 留存与复购", bold=True, size=11)
-    w.p(f"统计周期内的次日留存率为 {pct(ret_rate)}（各日留存率的算术平均，与 ads.kpi_dict 定义一致）；购买用户 {num(rep[0])} 人中复购用户 {num(rep[1])} 人，"
-        f"复购率 {pct(rep[2])}，人均购买 {dec(rep[3])} 次；购买 ≥3 次的高频买家 {num(rep[4])} 人（{pct(rep[5])}）。"
-        f"复购与留存共同反映用户黏性，是用户运营的核心观测指标。", align="justify")
-    w.image("shot_retention.png", 5.7, "图 7-3 留存复购页面")
-    w.p("7.5 商品与类目", bold=True, size=11)
-    w.p(f"类目中排名第一的是类目 {top_cat[0]}，PV {num(top_cat[1])}、购买用户 {num(top_cat[2])} 人、"
-        f"用户购买转化率 {pct(top_cat[3])}，PV 占比 {pct(top_cat[4])}；商品中排名第一的是商品 {top_item[0]}"
-        f"（类目 {top_item[1]}），PV {num(top_item[2])}、购买 {num(top_item[3])} 次。看板支持点击类目柱条下钻查看该类目下 Top 商品，"
-        f"并展示加购未购商品排行，为商品运营提供选品与促销依据。", align="justify")
-    w.image("shot_product.png", 5.7, "图 7-4 商品类目页面")
-    w.p("7.6 用户与时段", bold=True, size=11)
-    w.p(f"24 小时趋势显示，{hour_peak[0]} 时 PV 最高（{num(hour_peak[1])} 次，占全天 {pct(hour_peak[2])}），"
-        f"{hour_low[0]} 时最低（{num(hour_low[1])} 次），晚间为流量高峰，适合安排促销与推送。"
-        f"用户 RFM 分层结果如下表，可用于差异化运营：", align="justify")
-    if seg_rows:
-        w.table(["用户分层", "用户数", "用户占比", "人均行为次数", "人均购买次数"], seg_rows,
-                widths=[1.6, 1.2, 1.2, 1.4, 1.4], caption="表 7-2 用户 RFM 分层")
-    w.image("shot_user.png", 5.7, "图 7-5 用户时段页面")
-    w.p("7.7 面向主题的分析汇总", bold=True, size=11)
-    w.p("以上分析按四个主题域组织，每个主题域对应明确的 DWS/ADS 支撑表与看板页面，并共享一致性维度以支持跨主题关联：", align="justify")
-    w.image("subject_marts.png", 6.0, "图 7-6 四大主题域与 DWS/ADS 支撑表")
-    w.table(["主题域", "分析结论摘要", "支撑表"],
-            [["用户主题", f"活跃用户 {num(uv_total)} 人，购买用户 {num(buyer_uv_total)} 人，复购率 {pct(rep[2])}，次日留存率 {pct(ret_rate)}；RFM 分层用于差异化运营", "ads.user_segment、repurchase_summary、retention_daily"],
-             ["商品主题", f"类目 {top_cat[0]} PV 最高（{num(top_cat[1])} 次，占 {pct(top_cat[4])}），商品 {top_item[0]} 购买 {num(top_item[3])} 次；加购未购商品可定向召回", "ads.category_kpi、top_items、cart_no_buy_items"],
-             ["流量主题", f"PV {num(pv_sum)} 次、行为 {num(beh_sum)} 次；{hour_peak[0]} 时为流量峰值（PV {num(hour_peak[1])}，占 {pct(hour_peak[2])}），{wd_peak[0]} 周访问最高", "ads.overview_daily、hour_trend、weekday_trend、behavior_mix"],
-             ["转化主题", f"浏览→购买整体转化率 {funnel_rows[-1][4] if funnel_rows else '-'}（到达口径）；收藏、加购是转化提升的关键环节，类目间转化率存在分化", "ads.funnel_overall、funnel_daily、category_kpi"]],
-            widths=[0.85, 3.3, 2.4], caption="表 7-3 面向主题的分析结论汇总")
-    w.p("跨主题分析示例（均由一致性维度键关联）：流量×转化——各小时/星期的 PV 与购买用户数、转化率；商品×转化——类目 PV 与转化率对比识别“高流量低转化”类目；"
-        "用户×商品——按 dim_user.user_segment 关联事实表与 dim_category 分析各分层偏好类目。可执行查询见 sql/50_subject_analysis_examples.sql。", align="justify")
-    w.p("7.8 分析结论与运营建议", bold=True, size=11)
-    w.bullet("流量集中在晚间与特定星期，建议将营销资源向高峰时段倾斜，提高曝光转化效率；")
-    w.bullet("浏览→收藏→加购→购买逐层流失，收藏与加购环节是转化提升的关键抓手，可针对加购未购商品做定向优惠券召回；")
-    w.bullet("复购用户占比较低时，应加强会员体系与二次触达；高价值买家应重点维护；")
-    w.bullet("头部类目贡献主要 PV，但转化率差异明显，应结合“高流量低转化”类目做详情页与价格优化。")
+    w = section("8.")
+    w.p(f"本项目围绕电商用户行为，按 Kimball 四步法设计小时粒度事务事实表，以总线矩阵与 6 个一致性维度保证口径一致，完成 {counts['ODS']+counts['DWD']+counts['DWS']+counts['ADS']} 张分层表及静态分析看板。星型模型落地在 DWD，DWS 是用户、商品、流量、转化四个主题域的派生聚合事实，ADS 是面向看板的应用宽表；真实数据在本机完成全链路运行，{quality['passed']} 项质量检查全部通过。核心改进是使事实粒度、人数去重、分桶边界和业务解释一致，并以来源哈希、清洗审计和可重复执行脚本支撑报告中的数值。")
+    w.p("项目边界包括：固定历史样本、单一脱敏来源、小时精度、没有订单与金额、无维度历史版本、无增量调度或实时链路。用户行为到达和购买日志复购不能替代严格的交易路径与订单分析；候选榜单和累计人日指标也具有明确适用范围。后续应先补充订单级、金额及更细时间粒度的数据，再考虑增量调度、分区和多源维度整合。")
+    w.sub("参考文献与数据来源")
+    for citation in [
+        "[1] Kimball Group. Kimball Dimensional Modeling Techniques, 2013. Fundamental Concepts、Grain、Additive and Non-Additive Facts.",
+        "[2] Kimball R., Ross M. The Data Warehouse Toolkit, 3rd Edition. Wiley, 2013.",
+        "[3] 阿里巴巴数据技术及产品部. 大数据之路：阿里巴巴大数据实践. 电子工业出版社, 2017. 第 9.3 节模型设计.",
+        "[4] Vaisman A., Zimányi E. Data Warehouse Systems: Design and Implementation, 2nd Edition. Springer, 2022. 第 10 章设计方法.",
+        "[5] Kaggle. yijiajia/taobao-userbehavior, version 1. 获取记录及 SHA-256 见本报告第 6.2 节.",
+        "[6] Inmon W. H. Building the Data Warehouse, 4th Edition. Wiley, 2005. 第 2 章数据仓库环境.",
+    ]:
+        w.p(citation, size=9)
 
-    # ============================================================
-    # 8 结语
-    # ============================================================
-    w = A("8.")
-    w.p("本项目围绕淘宝用户行为日志，完成了从数据获取、预处理、分层建模、ETL 加工、质量校验到可视化分析的完整闭环。"
-        "系统按 ODS-DWD-DWS-ADS 四层组织数据；按 Kimball 四步法设计与实现事务事实表，用总线矩阵与一致性维度保证口径一致："
-        "星型模型落地在 DWD，DWS 按用户、商品、流量、转化四个主题域派生聚合事实，ADS 面向看板输出 KPI 与多维指标，"
-        "看板覆盖四个主题域并支持交互下钻，满足了企业离线决策分析的基本需求。", align="justify")
-    w.p("项目仍存在一些局限：① 使用公开数据子集，未覆盖全量生产数据；② 采用全量重跑，尚未实现按日增量与调度平台集成；"
-        "③ 未引入实时链路。后续可从三方面改进：引入 Airflow/调度器实现每日增量；按日期对事实表分区以降低扫描成本；"
-        "接入 Flink/Kafka 构建实时漏斗与实时大屏。", align="justify")
-    w.p("通过本次实践，小组成员掌握了维度建模方法、分层数仓设计、批量 ETL 开发、数据质量治理与可视化分析的全流程能力。",
-        align="justify")
-
-    # 删除哨兵
     sentinel._p.getparent().remove(sentinel._p)
-
-    doc.save(str(OUT))
-    print(f"报告已生成: {OUT}")
-    print(f"  行数={rows_total}, 用户={users_total}, 漏斗={len(funnel_rows)} 环节, KPI={len(kpi_rows)} 项")
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    doc.save(output)
+    if hashlib.sha256(template.read_bytes()).hexdigest() != original_hash:
+        raise RuntimeError("原始模板意外发生变化")
+    print(f"报告已生成: {output}")
+    print(f"来源 SHA-256: {source['sha256']}; 质量检查: {quality['passed']}/{quality['total_checks']}; ETL: {run_name}")
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUT)
+    parser.add_argument("--template", type=Path, default=TEMPLATE)
+    args = parser.parse_args()
+    build(args.output, args.template)

@@ -1,94 +1,45 @@
-/* ============================================================
-   50_subject_analysis_examples.sql
-   面向主题的分析示例查询（只读，不修改任何表）
-   主题域：用户 / 商品 / 流量 / 转化（定义见 03_概念设计.md 3.6 与
-           06_面向主题分析与建模方法.md 第 1 节）
-   说明：
-     - 主题内查询优先读取 DWS/ADS 预聚合表；
-     - 跨主题查询通过一致性维度键（user_id / category_id / hour_key / dt）
-       关联 DWD 星型模型与 DWS 汇总表，口径统一。
-   ============================================================ */
-USE taobao_dw;
-GO
-
-/* ---------- 1. 用户主题：RFM 用户分层 ---------- */
-SELECT segment_order, segment_name, user_cnt, user_ratio, avg_behavior, avg_buy
-FROM ads.user_segment
-ORDER BY segment_order;
-GO
-
-/* ---------- 1b. 用户主题：复购概览与购买次数分布 ---------- */
-SELECT buyer_uv, repurchase_uv, repurchase_rate, avg_buy_cnt_per_buyer,
-       repeat_buyers_ge3, repeat_buyers_ge3_rate
-FROM ads.repurchase_summary;
-
-SELECT bucket_order, buy_cnt_bucket, user_cnt
-FROM ads.repurchase_dist
-ORDER BY bucket_order;
-GO
-
-/* ---------- 2. 商品主题：类目 KPI Top 10 ---------- */
-SELECT TOP 10 rank_no, category_id, pv_cnt, uv, buy_cnt, buyer_uv,
-       conversion_rate, pv_share
-FROM ads.category_kpi
-ORDER BY rank_no;
-GO
-
-/* ---------- 2b. 商品主题：加购未购商品（定向召回线索） ---------- */
-SELECT TOP 10 rank_no, item_id, category_id, cart_uv, buyer_uv,
-       abandon_uv, cart_to_buy_rate
-FROM ads.cart_no_buy_items
-ORDER BY rank_no;
-GO
-
-/* ---------- 3. 流量主题：24 小时趋势与星期趋势 ---------- */
-SELECT hour_key, pv_cnt, buy_cnt, uv, buyer_uv, pv_share, conversion_rate
-FROM ads.hour_trend
-ORDER BY hour_key;
-
-SELECT weekday_num, weekday_name, pv_cnt, buy_cnt, uv, buyer_uv, conversion_rate
-FROM ads.weekday_trend
-ORDER BY weekday_num;
-GO
-
-/* ---------- 4. 转化主题：整体到达口径漏斗 ---------- */
-SELECT step_no, step_name, user_cnt, conv_from_prev, conv_from_first
-FROM ads.funnel_overall
-ORDER BY step_no;
-GO
-
-/* ---------- 5. 跨主题（商品 × 转化）：高流量低转化类目 ---------- */
-SELECT TOP 10 category_id, pv_cnt, buyer_uv, conversion_rate
-FROM ads.category_kpi
-WHERE pv_cnt >= (SELECT AVG(pv_cnt) FROM ads.category_kpi)
-ORDER BY conversion_rate ASC;
-GO
-
-/* ---------- 6. 跨主题（流量 × 转化）：各时段转化率对比 ---------- */
-SELECT hour_key, pv_cnt, buyer_uv, conversion_rate
-FROM ads.hour_trend
-WHERE buyer_uv IS NOT NULL
-ORDER BY conversion_rate DESC;
-GO
-
-/* ---------- 7. 跨主题（用户 × 商品）：各用户分层最偏好类目 Top 3 ----------
-   基于 DWD 星型模型：事实表按 user_id / category_id 两个一致性维度键
-   关联 dim_user 与 dim_category，画像属性不参与度量求和。          */
-WITH user_category AS (
-    SELECT u.user_segment,
-           c.category_id,
-           SUM(f.behavior_cnt) AS behavior_cnt
+-- 选择目标数仓数据库后执行。只读，三个结果集依次供看板的用户、类目、时段分析使用。
+-- 一、用户 × 商品。用户画像为全周期快照，以原始行为次数排名，保留并列时的确定顺序。
+WITH counts AS (
+    SELECT u.user_segment, f.category_id,
+           SUM(CONVERT(bigint, f.behavior_cnt)) AS behavior_cnt,
+           COUNT(DISTINCT f.user_id) AS active_uv,
+           SUM(CASE WHEN f.behavior_code = 'buy' THEN CONVERT(bigint, f.behavior_cnt) ELSE 0 END) AS buy_cnt
     FROM dwd.fact_user_behavior AS f
-    JOIN dwd.dim_user      AS u ON f.user_id = u.user_id
-    JOIN dwd.dim_category  AS c ON f.category_id = c.category_id
-    GROUP BY u.user_segment, c.category_id
+    JOIN dwd.dim_user AS u ON u.user_id = f.user_id
+    GROUP BY u.user_segment, f.category_id
 ), ranked AS (
-    SELECT user_segment, category_id, behavior_cnt,
-           ROW_NUMBER() OVER (PARTITION BY user_segment ORDER BY behavior_cnt DESC) AS rn
-    FROM user_category
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY user_segment ORDER BY behavior_cnt DESC, category_id) AS rn,
+           SUM(behavior_cnt) OVER (PARTITION BY user_segment) AS segment_total
+    FROM counts
 )
-SELECT user_segment, rn, category_id, behavior_cnt
-FROM ranked
-WHERE rn <= 3
-ORDER BY user_segment, rn;
-GO
+SELECT s.segment_order, r.user_segment, r.rn, r.category_id, r.behavior_cnt,
+       r.active_uv, r.buy_cnt, r.segment_total
+FROM ranked AS r
+JOIN ads.user_segment AS s ON s.segment_name = r.user_segment
+WHERE r.rn <= 3
+ORDER BY s.segment_order, r.rn;
+
+-- 二、商品 × 转化。先选全库 PV 前 100 类目，在其中筛出 PV 不低于均值且购买率低于均值的类目。
+-- 两个基准均为类目等权均值；按购买率从低到高取前十，避免整数平均截断。
+WITH popular AS (
+    SELECT TOP (100) category_id, pv_cnt, uv, buyer_uv,
+           CAST(buyer_uv AS decimal(19,8)) / NULLIF(uv, 0) AS buyer_rate
+    FROM dws.category_period_agg
+    WHERE uv > 0
+    ORDER BY pv_cnt DESC, category_id
+), benchmarks AS (
+    SELECT *, AVG(CAST(pv_cnt AS decimal(19,4))) OVER () AS avg_pv,
+           AVG(buyer_rate) OVER () AS avg_rate
+    FROM popular
+)
+SELECT TOP (10) category_id, pv_cnt, uv, buyer_uv, buyer_rate, avg_pv, avg_rate
+FROM benchmarks
+WHERE pv_cnt >= avg_pv AND buyer_rate < avg_rate
+ORDER BY buyer_rate, pv_cnt DESC, category_id;
+
+-- 三、流量 × 转化。按小时分别去重，比较流量高峰和购买率高峰。
+SELECT hour_key, pv_cnt, uv, buyer_uv,
+       CAST(buyer_uv AS decimal(19,8)) / NULLIF(uv, 0) AS buyer_rate
+FROM dws.hour_agg
+ORDER BY hour_key;

@@ -54,12 +54,12 @@ SELECT 1, N'浏览', pv_uv,   NULL,
        CAST(pv_uv AS DECIMAL(18,4)) / NULLIF(pv_uv, 0)
 FROM s
 UNION ALL
-SELECT 2, N'收藏', fav_uv,
+SELECT 2, N'收藏及更深', fav_uv,
        CAST(fav_uv AS DECIMAL(18,4)) / NULLIF(pv_uv, 0),
        CAST(fav_uv AS DECIMAL(18,4)) / NULLIF(pv_uv, 0)
 FROM s
 UNION ALL
-SELECT 3, N'加购', cart_uv,
+SELECT 3, N'加购及更深', cart_uv,
        CAST(cart_uv AS DECIMAL(18,4)) / NULLIF(fav_uv, 0),
        CAST(cart_uv AS DECIMAL(18,4)) / NULLIF(pv_uv, 0)
 FROM s
@@ -222,10 +222,10 @@ INSERT INTO ads.user_segment WITH (TABLOCK)
 (segment_code, segment_name, user_cnt, user_ratio, buyer_cnt, avg_behavior, avg_buy, segment_order)
 SELECT
     CASE user_segment
-        WHEN N'高价值买家'   THEN 'A'
-        WHEN N'潜力买家'     THEN 'B'
+        WHEN N'高活跃高频买家'   THEN 'A'
+        WHEN N'活跃低频买家'     THEN 'B'
         WHEN N'一般买家'     THEN 'C'
-        WHEN N'流失风险买家' THEN 'D'
+        WHEN N'高频低近期活跃买家' THEN 'D'
         ELSE 'E'
     END,
     user_segment,
@@ -235,10 +235,10 @@ SELECT
     CAST(AVG(CAST(behavior_cnt AS DECIMAL(18,2))) AS DECIMAL(18,2)),
     CAST(AVG(CAST(buy_cnt AS DECIMAL(18,2))) AS DECIMAL(18,2)),
     CASE user_segment
-        WHEN N'高价值买家'   THEN 1
-        WHEN N'潜力买家'     THEN 2
+        WHEN N'高活跃高频买家'   THEN 1
+        WHEN N'活跃低频买家'     THEN 2
         WHEN N'一般买家'     THEN 3
-        WHEN N'流失风险买家' THEN 4
+        WHEN N'高频低近期活跃买家' THEN 4
         ELSE 5
     END
 FROM dwd.dim_user
@@ -292,7 +292,9 @@ FROM
             WHEN active_days = 3 THEN N'3 天'
             WHEN active_days BETWEEN 4 AND 5 THEN N'4-5 天'
             WHEN active_days BETWEEN 6 AND 7 THEN N'6-7 天'
-            ELSE N'8-9 天'
+            WHEN active_days BETWEEN 8 AND 9 THEN N'8-9 天'
+            WHEN active_days BETWEEN 10 AND 19 THEN N'10-19 天'
+            ELSE N'20 天及以上'
         END AS bucket,
         CASE
             WHEN active_days = 1 THEN 1
@@ -300,7 +302,9 @@ FROM
             WHEN active_days = 3 THEN 3
             WHEN active_days BETWEEN 4 AND 5 THEN 4
             WHEN active_days BETWEEN 6 AND 7 THEN 5
-            ELSE 6
+            WHEN active_days BETWEEN 8 AND 9 THEN 6
+            WHEN active_days BETWEEN 10 AND 19 THEN 7
+            ELSE 8
         END AS bucket_order
     FROM dws.user_period_agg
 ) x
@@ -355,7 +359,7 @@ GO
 TRUNCATE TABLE ads.kpi_dict;
 INSERT INTO ads.kpi_dict (kpi_code, kpi_name, kpi_value, unit, definition)
 SELECT 'total_behavior', N'行为总次数',
-       CONVERT(NVARCHAR(50), SUM(behavior_cnt)), N'次', N'pv/fav/cart/buy 四类行为记录数合计（含重复日志合并计数）'
+       CONVERT(NVARCHAR(50), SUM(behavior_cnt)), N'次', N'pv/fav/cart/buy 原始日志次数合计；同小时多次行为保留计数'
 FROM dws.behavior_period_agg
 UNION ALL
 SELECT 'pv_total', N'浏览总次数',
@@ -394,8 +398,8 @@ SELECT 'cart_to_buy', N'加购-购买转化率',
        CONVERT(NVARCHAR(50), CAST(CAST(MAX(CASE WHEN step_no = 4 THEN user_cnt END) AS DECIMAL(18,4)) / NULLIF(MAX(CASE WHEN step_no = 3 THEN user_cnt END),0) AS DECIMAL(18,4))), N'比例', N'购买用户数 / 加购及更深用户数（到达口径，周期内去重）'
 FROM ads.funnel_overall
 UNION ALL
-SELECT 'avg_retention', N'平均次日留存率',
-       CONVERT(NVARCHAR(50), CAST(AVG(retention_rate) AS DECIMAL(18,4))), N'比例', N'各日次日留存率的平均值（不含最后一天）'
+SELECT 'avg_retention', N'加权次日留存率',
+       CONVERT(NVARCHAR(50), CAST(SUM(next_day_active_uv)*1.0/NULLIF(SUM(active_uv),0) AS DECIMAL(18,4))), N'比例', N'各观察日次日回访人数合计 / 当日活跃人数合计；末日无次日数据不纳入'
 FROM ads.retention_daily
 UNION ALL
 SELECT 'repurchase_rate', N'复购率',

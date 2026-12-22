@@ -1,18 +1,108 @@
 [
   {
-    "layer": "ODS",
-    "table": "ods.user_behavior_raw",
-    "rows": 12256906
+    "layer": "ADS",
+    "table": "ads.behavior_mix",
+    "rows": 4
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.buyer_level_dist",
+    "rows": 4
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.cart_no_buy_items",
+    "rows": 100
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.category_kpi",
+    "rows": 100
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.category_top_items",
+    "rows": 50
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.funnel_daily",
+    "rows": 31
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.funnel_overall",
+    "rows": 4
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.hour_trend",
+    "rows": 24
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.kpi_dict",
+    "rows": 12
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.overview_daily",
+    "rows": 31
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.repurchase_dist",
+    "rows": 6
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.repurchase_summary",
+    "rows": 1
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.retention_daily",
+    "rows": 30
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.top_items",
+    "rows": 100
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.user_activity_dist",
+    "rows": 8
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.user_segment",
+    "rows": 5
+  },
+  {
+    "layer": "ADS",
+    "table": "ads.weekday_trend",
+    "rows": 7
   },
   {
     "layer": "DWD",
-    "table": "dwd.fact_user_behavior",
-    "rows": 6213379
+    "table": "dwd.dim_behavior",
+    "rows": 4
   },
   {
     "layer": "DWD",
-    "table": "dwd.dim_user",
-    "rows": 10000
+    "table": "dwd.dim_category",
+    "rows": 8916
+  },
+  {
+    "layer": "DWD",
+    "table": "dwd.dim_date",
+    "rows": 61
+  },
+  {
+    "layer": "DWD",
+    "table": "dwd.dim_hour",
+    "rows": 24
   },
   {
     "layer": "DWD",
@@ -21,13 +111,48 @@
   },
   {
     "layer": "DWD",
-    "table": "dwd.dim_category",
+    "table": "dwd.dim_user",
+    "rows": 10000
+  },
+  {
+    "layer": "DWD",
+    "table": "dwd.fact_user_behavior",
+    "rows": 6213379
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.behavior_period_agg",
+    "rows": 4
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.cart_abandon_item_agg",
+    "rows": 250117
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.category_day_agg",
+    "rows": 137877
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.category_period_agg",
     "rows": 8916
   },
   {
     "layer": "DWS",
-    "table": "dws.user_day_agg",
-    "rows": 202324
+    "table": "dws.funnel_day_agg",
+    "rows": 31
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.hour_agg",
+    "rows": 24
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.hour_behavior_agg",
+    "rows": 2976
   },
   {
     "layer": "DWS",
@@ -36,17 +161,32 @@
   },
   {
     "layer": "DWS",
+    "table": "dws.item_period_agg",
+    "rows": 2876947
+  },
+  {
+    "layer": "DWS",
+    "table": "dws.user_day_agg",
+    "rows": 202324
+  },
+  {
+    "layer": "DWS",
     "table": "dws.user_period_agg",
     "rows": 10000
   },
   {
     "layer": "DWS",
-    "table": "dws.item_period_agg",
-    "rows": 2876947
+    "table": "dws.weekday_agg",
+    "rows": 7
   },
   {
-    "layer": "ADS",
-    "table": "ads.overview_daily",
-    "rows": 31
+    "layer": "ODS",
+    "table": "ods.etl_load_log",
+    "rows": 2
+  },
+  {
+    "layer": "ODS",
+    "table": "ods.user_behavior_raw",
+    "rows": 12256906
   }
 ]

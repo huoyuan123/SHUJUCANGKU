@@ -1,7 +1,7 @@
 /* ============================================================
    20_dwd_ddl.sql — DWD 层明细与维度
-   粒度：一行 = 一位用户在一个时刻对一个商品的一次行为（去重后）
-   模型：星型模型（1 事务事实表 + 6 一致性维度表）
+   粒度：一行 = 用户 × 商品 × 类目 × 行为 × 北京时间小时的记录计数
+   模型：星型模型（1 事实表 + 6 维度表）
    ============================================================ */
 USE taobao_dw;
 GO
@@ -65,8 +65,8 @@ CREATE TABLE dwd.dim_user
     buyer_level         NVARCHAR(20) NULL,              -- 未购买/低频买家/中频买家/高频买家
     r_score             TINYINT     NULL,               -- 最近一次活跃评分 1-4
     f_score             TINYINT     NULL,               -- 活跃天数评分 1-4
-    m_score             TINYINT     NULL,               -- 购买次数评分 1-4
-    user_segment        NVARCHAR(30) NULL,              -- 简化 RFM 用户分层
+    buy_score           TINYINT     NULL,               -- 购买次数评分 1-4，不是金额
+    user_segment        NVARCHAR(30) NULL,              -- 活跃与购买行为分层
     update_time         DATETIME2(0) NOT NULL DEFAULT SYSDATETIME()
 );
 GO
@@ -119,6 +119,6 @@ CREATE TABLE dwd.fact_user_behavior
     dt            DATE        NOT NULL,       -- 行为日期（北京时间），用于分区/过滤
     date_key      INT         NOT NULL,
     hour_key      TINYINT     NOT NULL,
-    behavior_cnt  INT         NOT NULL DEFAULT 1  -- 同一时刻重复日志合并后的次数
+    behavior_cnt  INT         NOT NULL DEFAULT 1  -- 同小时原始记录次数；不据此断言重复上报
 );
 GO

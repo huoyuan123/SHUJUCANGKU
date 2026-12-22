@@ -32,38 +32,38 @@ WHITE = RGBColor(0xff, 0xff, 0xff)
 FONT = "Microsoft YaHei"
 
 
-def load_profile():
-    p = ROOT / "data" / "data_profile.json"
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+def load_json(*paths):
+    for path in paths:
+        if path.is_file():
+            return json.loads(path.read_text(encoding="utf-8"))
+    return None
 
 
-def q(sql, default=None):
-    try:
-        cn = pyodbc.connect(CONN, autocommit=True, timeout=60)
-        try:
-            return cn.execute(sql).fetchall()
-        finally:
-            cn.close()
-    except Exception:
-        return default
-
-
-PROFILE = load_profile()
-Q = q("SELECT COUNT(*) FROM dws.user_period_agg", [(0,)])
-USERS = Q[0][0] if Q else PROFILE.get("unique_users", 0)
-ROWS = PROFILE.get("rows_kept", 0)
-ITEMS = PROFILE.get("unique_items", 0)
-CATS = PROFILE.get("unique_categories", 0)
-FACT = q("SELECT COUNT_BIG(*) FROM dwd.fact_user_behavior", [(0,)])[0][0]
-FUNNEL = q("SELECT step_name,user_cnt,conv_from_first FROM ads.funnel_overall ORDER BY step_no", [])
-REP = q("SELECT buyer_uv,repurchase_uv,repurchase_rate,avg_buy_cnt_per_buyer FROM ads.repurchase_summary", [])
-REP = REP[0] if REP else (0, 0, 0, 0)
-RET = q("SELECT SUM(next_day_active_uv)*1.0/SUM(active_uv) FROM ads.retention_daily", [(0,)])[0][0]
-TOPDAY = q("SELECT TOP 1 dt,pv_cnt,buyer_rate FROM ads.overview_daily ORDER BY pv_cnt DESC", [])
-TOPDAY = TOPDAY[0] if TOPDAY else (None, 0, 0)
-HOUR = q("SELECT TOP 1 hour_key,pv_cnt FROM ads.hour_trend ORDER BY pv_cnt DESC", [])
-HOUR = HOUR[0] if HOUR else (0, 0)
-QSEG = q("SELECT segment_name,user_cnt FROM ads.user_segment ORDER BY segment_order", [])
+DATA = ROOT / "dashboard" / "data"
+PROFILE = load_json(ROOT / "data" / "data_profile.json", ROOT / "docs" / "verification" / "data_profile.json") or {}
+META = load_json(DATA / "meta.json") or {}
+PROJECT = load_json(ROOT / "project.json") or {}
+LAYERS = load_json(DATA / "layer_counts.json") or []
+USERS = META.get("unique_users") or PROFILE.get("unique_users", 0)
+ROWS = META.get("rows_kept") or PROFILE.get("rows_kept", 0)
+ITEMS = META.get("unique_items") or PROFILE.get("unique_items", 0)
+CATS = META.get("unique_categories") or PROFILE.get("unique_categories", 0)
+FACT = next((row["rows"] for row in LAYERS if row.get("table") == "dwd.fact_user_behavior"), 0)
+FUNNEL = [(r["step_name"], r["user_cnt"], r["conv_from_first"])
+          for r in (load_json(DATA / "funnel_overall.json") or [])]
+_rep = (load_json(DATA / "repurchase_summary.json") or [{}])[0]
+REP = (_rep.get("buyer_uv", 0), _rep.get("repurchase_uv", 0),
+       _rep.get("repurchase_rate", 0), _rep.get("avg_buy_cnt_per_buyer", 0))
+_ret = load_json(DATA / "retention.json") or []
+_ret_active = sum(r["active_uv"] for r in _ret)
+RET = (sum(r["next_day_active_uv"] for r in _ret) / _ret_active) if _ret_active else 0
+_ov = load_json(DATA / "overview.json") or []
+_top = max(_ov, key=lambda r: r["pv_cnt"]) if _ov else {}
+TOPDAY = (_top.get("dt"), _top.get("pv_cnt", 0), _top.get("buyer_rate", 0))
+_hr = load_json(DATA / "hour_trend.json") or []
+_h = max(_hr, key=lambda r: r["pv_cnt"]) if _hr else {}
+HOUR = (_h.get("hour_key", 0), _h.get("pv_cnt", 0))
+QSEG = [(r["segment_name"], r["user_cnt"]) for r in (load_json(DATA / "user_segment.json") or [])]
 
 prs = Presentation()
 prs.slide_width = Inches(13.333)
@@ -176,11 +176,12 @@ s = new_slide()
 box(s, 0, 0, 13.333, 7.5, NAVY)
 box(s, 0, 0, 0.22, 7.5, CYAN)
 text(s, 0.9, 1.5, 11.5, 0.4, "OFFLINE DATA WAREHOUSE · ODS-DWD-DWS-ADS", 13, CYAN, True)
-text(s, 0.9, 2.05, 11.5, 1.7, "淘宝用户行为离线数据仓库\n的设计与实现", 44, WHITE, True, spacing=1.1)
+text(s, 0.9, 2.05, 11.5, 1.7, "淘宝用户行为数仓系统\n的设计与实现", 44, WHITE, True, spacing=1.1)
 text(s, 0.9, 4.15, 11, 0.4, "基于 Kimball 维度建模与分层数仓架构", 18, RGBColor(0xb8, 0xcb, 0xe0))
 line = box(s, 0.9, 4.95, 4.0, 0.04, CYAN)
+_members = " · ".join(m.get("name", "") for m in PROJECT.get("members", [])) or "A · B · C · D"
 text(s, 0.9, 5.25, 11, 1.2,
-     "小组成员：A（姓名，学号） · B（姓名，学号） · C（姓名，学号） · D（姓名，学号）\n"
+     f"小组成员：{_members}\n"
      f"数据规模：{fmt(ROWS)} 条真实行为 · {fmt(USERS)} 名用户 · {fmt(ITEMS)} 个商品",
      13, RGBColor(0x9f, 0xb3, 0xc9), spacing=1.4)
 
@@ -195,19 +196,19 @@ bullets(s, 0.8, 1.55, 5.9, 4.8, [
     ("分层架构", "ODS 贴源 → DWD 明细 → DWS 汇总 → ADS 应用。"),
 ], 15)
 metric_card(s, 7.0, 1.6, 2.7, 1.35, "有效行为记录", fmt(ROWS), "经字段与类型校验", CYAN)
-metric_card(s, 9.9, 1.6, 2.7, 1.35, "去重用户", fmt(USERS), "行为画像覆盖", BLUE)
+metric_card(s, 9.9, 1.6, 2.7, 1.35, "活跃用户", fmt(USERS), "行为画像覆盖", BLUE)
 metric_card(s, 7.0, 3.15, 2.7, 1.35, "商品 / 类目", f"{ITEMS/10000:.1f}万 / {fmt(CATS)}", "真实脱敏 ID", VIOLET, 21)
 metric_card(s, 9.9, 3.15, 2.7, 1.35, "时间跨度", "31 天", "2014-11-18 ~ 12-18", ORANGE)
-metric_card(s, 7.0, 4.7, 5.6, 1.35, "DWD 事实表（去重合并后）", fmt(FACT), "behavior_cnt 保留全部行为次数", GREEN)
+metric_card(s, 7.0, 4.7, 5.6, 1.35, "DWD 事实表（小时粒度合并）", fmt(FACT), "behavior_cnt 保留原始记录次数", GREEN)
 
 # ================= 3 面向主题的分析 =================
 s = new_slide()
 header(s, "02 / 需求分析", "面向主题的分析：四大主题域", 3)
 themes = [
-    ("用户主题", "留存 / 复购\nRFM 分层 / 买家层级\n活跃天数分布", CYAN),
+    ("用户主题", "留存 / 复购\n用户行为分层 / 买家层级\n活跃天数分布", CYAN),
     ("商品主题", "商品 / 类目 TopN\n类目 KPI 与下钻\n加购未购召回", BLUE),
     ("流量主题", "PV / UV / 人均 PV\n行为构成\n24h / 星期节律", VIOLET),
-    ("转化主题", "浏览→收藏→加购→购买\n环节转化率\n整体转化率", ORANGE),
+    ("转化主题", "浏览→收藏及更深→加购及更深→购买\n环节转化率\n整体转化率", ORANGE),
 ]
 x = 0.75
 for name, desc, color in themes:
@@ -243,10 +244,10 @@ if (IMAGES / "star_schema.png").exists():
     s.shapes.add_picture(str(IMAGES / "star_schema.png"), Inches(0.6), Inches(1.35), width=Inches(7.6))
 bullets(s, 8.55, 1.5, 4.35, 5.2, [
     ("四步法", "业务过程→粒度→维度→事实；粒度：用户×商品×类目×行为×时刻。"),
-    ("事实表类型", "事务事实表；度量 behavior_cnt 可加（比率与去重计数在 DWS/ADS 计算）。"),
+    ("事实表类型", "事务事实表；度量 behavior_cnt 可加（UV、比率等不可加指标在 DWS/ADS 按目标粒度重算）。"),
     ("退化属性", "event_ts、event_time、dt；user_id / item_id / category_id 等是维度外键，不是退化维度。"),
-    ("去重策略", "五元组相同日志合并，behavior_cnt 记录次数，行为总量不丢失。"),
-    ("维度画像", "用户维含 RFM/分层；商品/类目维含热门标记；画像属性不是事实度量。"),
+    ("小时合并", "同一用户/商品/类目/行为/北京时间小时的多条记录合并计数，behavior_cnt 保留次数；不判定为错误重复。"),
+    ("维度画像", "用户维含最近活跃/活跃天数/购买次数评分与行为分层；商品/类目维含热门标记；画像属性不是事实度量。"),
 ], 12.5)
 
 # ================= 6 分层架构 =================
@@ -255,7 +256,7 @@ header(s, "03 / 概念设计", "ODS-DWD-DWS-ADS 分层架构与星型模型", 6)
 if (IMAGES / "architecture.png").exists():
     s.shapes.add_picture(str(IMAGES / "architecture.png"), Inches(0.7), Inches(1.5), width=Inches(11.9))
 text(s, 0.8, 5.4, 11.8, 1.5,
-     f"ODS 原始落地 {fmt(ROWS)} 行 → DWD 清洗去重 {fmt(FACT)} 行（星型模型落地）→ DWS 12 张主题汇总（派生聚合事实）→ ADS 17 张指标宽表，全部落库 SQL Server。\n"
+     f"ODS 原始落地 {fmt(ROWS)} 行 → DWD 清洗与小时合并 {fmt(FACT)} 行（星型模型落地）→ DWS 12 张主题汇总（派生聚合事实）→ ADS 17 张指标宽表，全部落库 SQL Server。\n"
      "星型模型是建模方法，分层是数据加工架构：星型模型落地在 DWD；DWS/ADS 是其上的派生汇总与应用层，仍沿用一致性维度口径。",
      13, MUTED, spacing=1.3)
 
@@ -287,7 +288,7 @@ if (IMAGES / "etl_flow.png").exists():
 bullets(s, 0.8, 4.85, 12, 1.9, [
     ("清洗规则", "六字段原样落 ODS；DWD 解析时间戳并还原北京时间，校验行为编码与 ID 合法性。"),
     ("装载优化", "BULK INSERT + TABLOCK 批量提交；事实表建立聚集列存储索引。"),
-    ("质量保障", "19 项自动校验：行数一致性、主键唯一、值域、日期连续性，全部通过。"),
+    ("质量保障", "35 项自动校验：输入与剔除对账、小时粒度唯一、六维引用、日期覆盖、分桶边界与留存口径，全部通过。"),
 ], 13)
 
 # ================= 8 数据规模与 KPI =================
@@ -321,7 +322,7 @@ if (IMAGES / "shot_funnel.png").exists():
 if (IMAGES / "shot_retention.png").exists():
     s.shapes.add_picture(str(IMAGES / "shot_retention.png"), Inches(6.75), Inches(1.35), width=Inches(6.25))
 bullets(s, 0.8, 4.95, 11.9, 2.1, [
-    ("漏斗", "到达口径逐层嵌套：浏览 → 收藏 → 加购 → 购买，整体转化 " + (pct(FUNNEL[-1][2]) if FUNNEL else "-") + "。"),
+    ("行为到达", "到达口径逐层嵌套：浏览 → 收藏及更深 → 加购及更深 → 购买（非同商品、非严格时间顺序），整体转化 " + (pct(FUNNEL[-1][2]) if FUNNEL else "-") + "。"),
     ("留存", f"加权次日留存率 {pct(RET)}，用户回访意愿强。"),
     ("复购", f"复购率 {pct(REP[2])}，人均购买 {float(REP[3]):.2f} 次，用户价值集中。"),
 ], 13)
@@ -336,7 +337,7 @@ if (IMAGES / "shot_user.png").exists():
 bullets(s, 0.8, 4.95, 11.9, 2.1, [
     ("下钻", "类目柱条点击下钻查看 Top 商品，上卷返回；加购未购商品支持定向召回。"),
     ("时段", f"{HOUR[0]} 时为流量峰值（PV {fmt(HOUR[1])}），营销活动集中于晚间。"),
-    ("分层", "RFM 划分高价值/潜力/一般/流失风险买家，支撑差异化运营。"),
+    ("分层", "按最近活跃、活跃天数、购买次数划分高活跃高频/活跃低频/一般/高频低近期活跃买家与浏览未购，支撑差异化运营。"),
 ], 13)
 
 # ================= 12 结论 =================
@@ -346,7 +347,7 @@ bullets(s, 0.8, 1.55, 12, 4.9, [
     ("大促驱动", f"{TOPDAY[0]} 的 PV 与购买率双高，验证大促对流量与转化的双重拉动；建议提前储备库存与投放预算。"),
     ("高峰时段", f"{HOUR[0]} 时为全天流量高峰，营销推送与活动应集中在 20–23 点。"),
     ("转化链路", "从浏览到购买逐层流失，收藏与加购是重点抓手；可对加购未购商品做定向优惠券召回。"),
-    ("用户价值", f"复购率 {pct(REP[2])}，高价值买家贡献主要购买次数；应建立会员体系维护高频用户。"),
+    ("用户价值", f"购买日志复购率 {pct(REP[2])}，高活跃高频买家贡献主要购买次数；应建立会员体系维护高频用户。"),
     ("商品结构", "头部类目贡献主要流量但转化率分化，需针对“高流量低转化”类目优化详情页与价格。"),
 ], 15, gap=12)
 
@@ -356,8 +357,8 @@ box(s, 0, 0, 13.333, 7.5, NAVY)
 text(s, 0.9, 1.0, 11.5, 0.4, "07 / 总结", 13, CYAN, True)
 text(s, 0.9, 1.5, 11.5, 0.7, "完成闭环，持续演进", 32, WHITE, True)
 bullets(s, 0.9, 2.6, 5.6, 3.8, [
-    ("完整闭环", "需求 → 维度建模（四步法/总线矩阵/星型）→ 物理设计 → ETL → 质检 → 可视化。"),
-    ("工程化", "一键编排 run_all.py，幂等可重跑，19 项质检全部通过。"),
+    ("完整闭环", "需求 → Kimball 四步法/总线矩阵/星型模型 → 物理设计 → ETL → 质检 → 可视化。"),
+    ("工程化", "一键编排 run_all.py，幂等可重跑，35 项质检全部通过，13 项回归测试通过。"),
     ("可交付", "SQL、Python、看板、报告、演示材料齐全。"),
 ], 14, color=RGBColor(0xd7, 0xe2, 0xef))
 bullets(s, 6.9, 2.6, 5.6, 3.8, [

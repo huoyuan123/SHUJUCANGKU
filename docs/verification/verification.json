@@ -1,0 +1,65 @@
+{
+  "verified_at": "2026-11-15T23:44:20.095500+08:00",
+  "regression_tests": {
+    "command": "DW_TEST_SQL=1 python -m unittest discover -s tests -v",
+    "passed": 13,
+    "failed": 0
+  },
+  "warehouse_quality": {
+    "passed": 35,
+    "total": 35,
+    "failed": 0
+  },
+  "full_etl": {
+    "log": "etl_run_20261115_230510.log",
+    "elapsed_seconds": 299,
+    "includes_initial_download": false
+  },
+  "repeatability": {
+    "kpi_dict": true,
+    "funnel_overall": true,
+    "activity_dist": true,
+    "user_segment": true,
+    "repurchase_summary": true
+  },
+  "sql_browser_interval_comparison": {
+    "2014-11-18..2014-12-18": [
+      10000,
+      9659,
+      9466,
+      8886
+    ],
+    "2014-12-01..2014-12-07": [
+      9352,
+      7821,
+      7099,
+      5497
+    ],
+    "2014-12-12..2014-12-13": [
+      8504,
+      6404,
+      5838,
+      4544
+    ]
+  },
+  "published_snapshot_report_regeneration_without_raw_data_or_database": "passed",
+  "report": {
+    "path": "docs\\淘宝用户行为离线数据仓库_期末大作业.docx",
+    "sha256": "a311a24dae0f92f3651384e0083df1069d1f3df581519d6e4a428292d8ef1e16",
+    "pages": 18,
+    "sections": 2,
+    "all_pages_visually_inspected": true,
+    "renderer": "Microsoft Word read-only export and Poppler PNG"
+  },
+  "template": {
+    "path": "期末大作业文档模版.docx",
+    "sha256": "68cac96bdc9813a0ccc8cebb51bede29d2e5510161c6d69fe7718467f4ce924d",
+    "unchanged": true
+  },
+  "source_sha256": "68ba70bd6727033b71ef9780ece65933adff3e4310c4e21d76a11577d3b26ad1",
+  "committed_export_regression": {
+    "passed": 13,
+    "failed": 0,
+    "original_raw_data_directory_present": false
+  }
+}

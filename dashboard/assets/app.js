@@ -7,7 +7,7 @@
     "funnel_overall", "funnel_daily", "retention", "repurchase_summary",
     "repurchase_dist", "activity_dist", "top_items", "category_kpi",
     "category_top_items", "cart_no_buy_items", "hour_trend", "user_segment",
-    "buyer_level", "layer_counts", "quality", "range"
+    "buyer_level", "layer_counts", "quality", "range", "cross_theme"
   ];
 
   const PALETTE = ["#16c5d8", "#3b82f6", "#7c6cf6", "#f59e0b", "#10b981", "#ef4444"];
@@ -161,8 +161,9 @@
       if (!flags[di]) continue;
       const ui = row[0];
       let u = byUser.get(ui);
-      if (!u) { u = { uid: R.users[ui], days: 0, behavior: 0, buy: 0, last: -1 }; byUser.set(ui, u); }
+      if (!u) { u = { uid: R.users[ui], days: 0, behavior: 0, buy: 0, pv: 0, fav: 0, cart: 0, last: -1 }; byUser.set(ui, u); }
       u.days += 1; u.behavior += row[2]; u.buy += row[3];
+      u.pv += row[4] || 0; u.fav += row[5] || 0; u.cart += row[6] || 0;
       if (di > u.last) u.last = di;
     }
     const arr = Array.from(byUser.values());
@@ -181,14 +182,14 @@
     assign((u) => u.buy, false, "m");
 
     const totalUsers = arr.length;
-    const SEG_ORDER = ["高价值买家", "潜力买家", "一般买家", "流失风险买家", "浏览未购"];
+    const SEG_ORDER = ["高活跃高频买家", "活跃低频买家", "一般买家", "高频低近期活跃买家", "浏览未购"];
     const segMap = new Map(SEG_ORDER.map((s) => [s, { user_cnt: 0, buyer_cnt: 0, behavior: 0, buy: 0 }]));
     arr.forEach((u) => {
       let name;
       if (u.buy === 0) name = "浏览未购";
-      else if (u.r >= 3 && u.f >= 3 && u.m >= 3) name = "高价值买家";
-      else if (u.m >= 3 && u.r < 3) name = "流失风险买家";
-      else if (u.f >= 3 && u.m < 3) name = "潜力买家";
+      else if (u.r >= 3 && u.f >= 3 && u.m >= 3) name = "高活跃高频买家";
+      else if (u.m >= 3 && u.r < 3) name = "高频低近期活跃买家";
+      else if (u.f >= 3 && u.m < 3) name = "活跃低频买家";
       else name = "一般买家";
       const g = segMap.get(name);
       g.user_cnt += 1;
@@ -218,10 +219,10 @@
       avg_buy: lvAgg[i].user_cnt ? lvAgg[i].buy / lvAgg[i].user_cnt : 0
     })).filter((g) => g.user_cnt > 0);
 
-    const AB_LABELS = ["1 天", "2 天", "3 天", "4-5 天", "6-7 天", "8-9 天"];
-    const abCnt = new Array(6).fill(0);
+    const AB_LABELS = ["1 天", "2 天", "3 天", "4-5 天", "6-7 天", "8-9 天", "10-19 天", "20 天及以上"];
+    const abCnt = new Array(AB_LABELS.length).fill(0);
     arr.forEach((u) => {
-      const bi = u.days === 1 ? 0 : u.days === 2 ? 1 : u.days === 3 ? 2 : u.days <= 5 ? 3 : u.days <= 7 ? 4 : 5;
+      const bi = u.days === 1 ? 0 : u.days === 2 ? 1 : u.days === 3 ? 2 : u.days <= 5 ? 3 : u.days <= 7 ? 4 : u.days <= 9 ? 5 : u.days <= 19 ? 6 : 7;
       abCnt[bi] += 1;
     });
     const act = AB_LABELS.map((label, i) => ({
@@ -265,7 +266,17 @@
       buy_cnt_bucket: label, bucket_order: i + 1, user_cnt: rdCnt[i]
     })).filter((r) => r.user_cnt > 0);
 
-    return { seg, bl, act, hour, rep, repDist };
+    const viewed = arr.filter((u) => u.pv > 0);
+    const reached = [viewed.length,
+      viewed.filter((u) => u.fav > 0 || u.cart > 0 || u.buy > 0).length,
+      viewed.filter((u) => u.cart > 0 || u.buy > 0).length,
+      viewed.filter((u) => u.buy > 0).length];
+    const funnel = ["浏览", "收藏及更深", "加购及更深", "购买"].map((name, i) => ({
+      step_no: i + 1, step_name: name, user_cnt: reached[i],
+      conv_from_prev: i && reached[i - 1] ? reached[i] / reached[i - 1] : null,
+      conv_from_first: reached[0] ? reached[i] / reached[0] : null
+    }));
+    return { seg, bl, act, hour, rep, repDist, funnel };
   }
 
   function productData() {
@@ -285,12 +296,19 @@
   }
 
   async function loadData() {
-    if (window.DW_DATA) return window.DW_DATA;
-    const entries = await Promise.all(DATA_FILES.map(async (n) => {
-      const r = await fetch(`data/${n}.json`);
-      return [n, await r.json()];
+    const data = window.DW_DATA || {};
+    const missing = DATA_FILES.filter(name => !data[name]);
+    await Promise.all(missing.map(async name => {
+      try {
+        const response = await fetch(`data/${name}.json`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+        data[name] = await response.json();
+      } catch (error) {
+        if (name !== "cross_theme") throw error;
+        console.warn("跨主题数据加载失败", error);
+      }
     }));
-    return Object.fromEntries(entries);
+    return data;
   }
 
   function chart(id) {
@@ -328,15 +346,51 @@
   }
 
   /* ====================== 概览 ====================== */
+  function renderLayerBars(rows) {
+    const colors = { ODS: "#16c5d8", DWD: "#3b82f6", DWS: "#7c6cf6", ADS: "#f59e0b" };
+    const bars = rows.slice().sort((a, b) => b.rows - a.rows);
+    $("#chartLayers").style.height = (bars.length * 32 + 52) + "px";
+    const plot = chart("chartLayers");
+    plot.resize();
+    plot.setOption({
+      grid: { left: 208, right: 88, top: 8, bottom: 44 },
+      tooltip: {
+        ...tooltipBase(), confine: true, axisPointer: { type: "shadow" },
+        formatter: ([point]) => {
+          const row = bars[point.dataIndex];
+          return `${row.layer} 层 · ${row.table}<br/>行数：${fmt(row.rows)}`;
+        }
+      },
+      xAxis: {
+        type: "log", min: 1, axisLabel: { ...axisLabelStyle(), formatter: fmtW, hideOverlap: true },
+        splitLine: splitLineStyle()
+      },
+      yAxis: {
+        type: "category", inverse: true,
+        data: bars.map(r => r.layer + " · " + r.table.split(".").pop()),
+        axisLabel: { ...axisLabelStyle(), interval: 0, fontSize: 12, margin: 12 },
+        axisLine: { show: false }, axisTick: { show: false }
+      },
+      series: [{
+        type: "bar", barWidth: 18, barMinHeight: 4,
+        data: bars.map(r => ({
+          value: Number(r.rows),
+          itemStyle: { color: colors[r.layer], borderRadius: [0, 6, 6, 0] }
+        })),
+        label: { show: true, position: "right", distance: 8, formatter: p => fmtW(p.value), color: "#425570", fontSize: 12 }
+      }]
+    }, { notMerge: true });
+  }
+
   function renderOverview() {
     const layers = D.layer_counts || [];
     const byLayer = { ODS: [], DWD: [], DWS: [], ADS: [] };
     layers.forEach((r) => { if (byLayer[r.layer]) byLayer[r.layer].push(r); });
     const cards = [
-      { cls: "", code: "ODS", name: "贴源层", desc: "原始日志 / 不做清洗", rows: byLayer.ODS.reduce((s, r) => s + Number(r.rows), 0), tables: byLayer.ODS.length },
+      { cls: "", code: "ODS", name: "贴源层", desc: "原始日志 / 格式规范化", rows: byLayer.ODS.find(r => r.table === "ods.user_behavior_raw")?.rows || 0, tables: byLayer.ODS.length },
       { cls: "dwd", code: "DWD", name: "明细层", desc: "事实表 + 维度表", rows: byLayer.DWD.find(r => r.table.includes("fact"))?.rows || 0, tables: byLayer.DWD.length },
       { cls: "dws", code: "DWS", name: "汇总层", desc: "主题轻度聚合", rows: byLayer.DWS.reduce((s, r) => s + Number(r.rows), 0), tables: byLayer.DWS.length },
-      { cls: "ads", code: "ADS", name: "应用层", desc: "KPI 宽表 / 看板", rows: (D.overview || []).length, tables: 17 }
+      { cls: "ads", code: "ADS", name: "应用层", desc: "KPI 宽表 / 看板", rows: (D.overview || []).length, tables: byLayer.ADS.length }
     ];
     $("#layerCards").innerHTML = cards.map((c) => `
       <div class="card layer-card ${c.cls}">
@@ -360,36 +414,39 @@
       <tr><td>${k.kpi_name}</td><td class="num"><b>${k.kpi_value}</b> <span style="color:#8c9bb0">${k.unit || ""}</span></td>
       <td style="color:#6b7a90">${k.definition}</td></tr>`).join("");
 
-    const ordered = ["ODS", "DWD", "DWS", "ADS"];
-    const bars = layers.slice().sort((a, b) => {
-      const la = ordered.indexOf(a.layer), lb = ordered.indexOf(b.layer);
-      return la - lb || Number(b.rows) - Number(a.rows);
-    });
-    chart("chartLayers").setOption({
-      grid: baseGrid({ left: 20, right: 70 }),
-      tooltip: { ...tooltipBase(), trigger: "item", formatter: (p) => `${p.name}<br/>行数：${fmt(p.value)}` },
-      xAxis: { type: "log", axisLabel: { ...axisLabelStyle(), formatter: fmtW }, splitLine: splitLineStyle() },
-      yAxis: {
-        type: "category",
-        data: bars.map((r) => `${r.layer} · ${r.table.replace(/^[a-z]+\./, "")}`),
-        axisLabel: { ...axisLabelStyle(), fontSize: 11 },
-        axisLine: { show: false }, axisTick: { show: false }
-      },
-      series: [{
-        type: "bar", data: bars.map((r) => ({
-          value: Number(r.rows),
-          itemStyle: { color: r.layer === "ODS" ? "#16c5d8" : r.layer === "DWD" ? "#3b82f6" : r.layer === "DWS" ? "#7c6cf6" : "#f59e0b", borderRadius: [0, 5, 5, 0] }
-        })),
-        barMaxWidth: 17,
-        label: { show: true, position: "right", formatter: (p) => fmtW(p.value), color: "#5b6b82", fontSize: 11 }
-      }]
-    });
-
-    const odsRows = byLayer.ODS.reduce((s, r) => s + Number(r.rows), 0);
+    const coreTables = new Set([
+      "ods.user_behavior_raw", "dwd.fact_user_behavior", "dwd.dim_item",
+      "dws.item_day_agg", "dws.user_day_agg", "ads.overview_daily"
+    ]);
+    const groups = { all: layers.filter(r => coreTables.has(r.table)), ...byLayer };
+    const filters = $("#layerFilters");
+    filters.innerHTML = Object.entries(groups).map(([key, rows]) =>
+      `<button type="button" data-layer="${key}" aria-controls="chartLayers">${key === "all" ? "全部概览" : key + "（" + rows.length + "）"}</button>`
+    ).join("");
+    const odsRows = Number(byLayer.ODS.find((r) => r.table === "ods.user_behavior_raw")?.rows || 0);
     const dwdRows = Number(byLayer.DWD.find((r) => r.table.includes("fact"))?.rows || 0);
     const behRows = sumBy(D.overview || [], "behavior_cnt");
-    ins("insightLayers", `ODS 原样落地 <b>${fmtW(odsRows)}</b> 行，DWD 事实表 <b>${fmtW(dwdRows)}</b> 行。行数差额来自五元组重复日志合并，`
-      + `行为总次数仍为 <b>${fmtW(behRows)}</b> 次，说明去重只压缩存储、不丢失业务量，分层口径可对账。`);
+    const overviewInsight = `ODS 落地 <b>${fmtW(odsRows)}</b> 行，DWD 按用户、商品、类目、行为与小时合并为 <b>${fmtW(dwdRows)}</b> 行。`
+      + `behavior_cnt 保留原始行为次数，合计 <b>${fmtW(behRows)}</b> 次；同小时多次行为不能仅凭字段相同认定为重复上报。`;
+    function selectLayer(key) {
+      for (const button of filters.children) {
+        button.setAttribute("aria-pressed", String(button.dataset.layer === key));
+      }
+      const rows = groups[key];
+      renderLayerBars(rows);
+      if (key === "all" || !rows.length) {
+        ins("insightLayers", overviewInsight);
+      } else {
+        const max = Math.max(...rows.map(r => Number(r.rows)));
+        const largest = rows.filter(r => Number(r.rows) === max).map(r => r.table);
+        ins("insightLayers", `${key} 层共 <b>${rows.length} 张表</b>，行数最多的是 ${largest.join("、")}（${fmt(max)} 行）。`);
+      }
+    }
+    filters.onclick = event => {
+      const button = event.target.closest("button");
+      if (button) selectLayer(button.dataset.layer);
+    };
+    selectLayer("all");
   }
 
   /* ====================== 大盘 ====================== */
@@ -441,7 +498,7 @@
       const peak = argMax(rows, "pv_cnt");
       const low = argMin(rows, "pv_cnt");
       ins("insightDaily", `流量峰值出现在 <b>${peak.dt_label}</b>（PV ${fmtW(peak.pv_cnt)}，购买用户 ${fmt(peak.buyer_uv)} 人），`
-        + `低谷在 ${low.dt_label}（PV ${fmtW(low.pv_cnt)}）。PV 与购买用户走势基本同步，说明流量规模仍是当前购买转化的主要驱动；`
+        + `低谷在 ${low.dt_label}（PV ${fmtW(low.pv_cnt)}）。PV 与购买用户走势在部分日期同步，但仅凭该图不能判断因果关系；`
         + `大促与投放应安排在流量上升期，并同步做好承接。`);
     }
 
@@ -512,7 +569,8 @@
 
   /* ====================== 漏斗 ====================== */
   function renderFunnel() {
-    const f = D.funnel_overall || [];
+    const ud = userData();
+    const f = ud ? ud.funnel : (D.funnel_overall || []);
     chart("chartFunnel").setOption({
       tooltip: { ...tooltipBase(), trigger: "item", formatter: (p) => `${p.name}<br/>用户数：${fmt(p.value)}` },
       series: [{
@@ -528,10 +586,9 @@
       }]
     });
     if (f.length) {
-      const worst = f.slice(1).reduce((a, b) => (Number(b.conv_from_prev) < Number(a.conv_from_prev) ? b : a));
       const overall = f[f.length - 1].conv_from_first;
-      ins("insightFunnel", `整体浏览→购买转化率为 <b>${pct(overall)}</b>；流失最大的环节是从上一环节进入 <b class="warn">「${worst.step_name}」</b>`
-        + `（仅 ${pct(worst.conv_from_prev)} 用户进入）。该环节是转化提升的首要抓手，应优先优化收藏/加购后的提醒、优惠与库存触达。`);
+      ins("insightFunnel", `所选区间浏览且购买的用户占浏览用户 <b>${pct(overall)}</b>。收藏及更深包含收藏、加购或购买；加购及更深包含加购或购买。`
+        + `按用户区间去重，不要求同一商品或行为先后；各层人数比例不代表严格的顺序路径转化。`);
     }
 
     $("#funnelSteps").innerHTML = f.map((r) => {
@@ -553,23 +610,15 @@
       xAxis: { type: "category", data: fd.map((r) => shortDate(r.dt)), axisLabel: axisLabelStyle(), axisLine: { lineStyle: { color: "#dfe7f1" } } },
       yAxis: { type: "value", axisLabel: { ...axisLabelStyle(), formatter: (v) => (v * 100).toFixed(1) + "%" }, splitLine: splitLineStyle() },
       series: [
-        { name: "浏览→收藏", type: "line", smooth: true, data: fd.map((r) => r.pv_to_fav), symbolSize: 5, lineStyle: { width: 2, color: "#16c5d8" }, itemStyle: { color: "#16c5d8" } },
-        { name: "收藏→加购", type: "line", smooth: true, data: fd.map((r) => r.fav_to_cart), symbolSize: 5, lineStyle: { width: 2, color: "#3b82f6" }, itemStyle: { color: "#3b82f6" } },
-        { name: "加购→购买", type: "line", smooth: true, data: fd.map((r) => r.cart_to_buy), symbolSize: 5, lineStyle: { width: 2.4, color: "#f59e0b" }, itemStyle: { color: "#f59e0b" } },
+        { name: "浏览→收藏及更深", type: "line", smooth: true, data: fd.map((r) => r.pv_to_fav), symbolSize: 5, lineStyle: { width: 2, color: "#16c5d8" }, itemStyle: { color: "#16c5d8" } },
+        { name: "收藏及更深→加购及更深", type: "line", smooth: true, data: fd.map((r) => r.fav_to_cart), symbolSize: 5, lineStyle: { width: 2, color: "#3b82f6" }, itemStyle: { color: "#3b82f6" } },
+        { name: "加购及更深→购买", type: "line", smooth: true, data: fd.map((r) => r.cart_to_buy), symbolSize: 5, lineStyle: { width: 2.4, color: "#f59e0b" }, itemStyle: { color: "#f59e0b" } },
         { name: "浏览→购买", type: "line", smooth: true, data: fd.map((r) => r.pv_to_buy), symbolSize: 5, lineStyle: { width: 2, type: "dashed", color: "#7c6cf6" }, itemStyle: { color: "#7c6cf6" } }
       ]
     });
     if (fd.length) {
-      const steps = [["浏览→收藏", "pv_to_fav"], ["收藏→加购", "fav_to_cart"], ["加购→购买", "cart_to_buy"]];
-      const avgs = steps.map(([name, k]) => [name, meanBy(fd, k)]);
-      const weak = avgs.reduce((a, b) => (a[1] <= b[1] ? a : b));
-      const half = Math.floor(fd.length / 2);
-      const early = meanBy(fd.slice(0, half), "pv_to_buy");
-      const late = meanBy(fd.slice(half), "pv_to_buy");
-      const dir = late >= early ? "高于" : "低于";
-      ins("insightFunnelDaily", `区间日均环节转化中，<b class="warn">${weak[0]}</b> 最低（${pct(weak[1])}），`
-        + `加购→购买为 ${pct(meanBy(fd, "cart_to_buy"))}，浏览→购买为 ${pct(meanBy(fd, "pv_to_buy"))}。`
-        + `后半程浏览→购买转化率 ${dir} 前半程（${pct(late)} vs ${pct(early)}），应结合活动节奏持续观察链路健康度。`);
+      ins("insightFunnelDaily", `各日浏览用户中，收藏及更深的平均覆盖比例为 <b>${pct(meanBy(fd, "pv_to_fav"))}</b>，`
+        + `购买的平均覆盖比例为 ${pct(meanBy(fd, "pv_to_buy"))}。各日按用户去重，深层行为计入较浅层；这些比例不代表按时间先后完成的路径。`);
     }
   }
 
@@ -578,9 +627,10 @@
     const ud = userData();
     const rep = ud ? (ud.rep[0] || {}) : ((D.repurchase_summary || [])[0] || {});
     const ret = (D.retention || []).filter((r) => inRange(String(r.dt).slice(0, 10)));
-    const avgRet = ret.length ? ret.reduce((s, r) => s + Number(r.retention_rate || 0), 0) / ret.length : null;
+    const baseRet = sumBy(ret, "active_uv");
+    const avgRet = baseRet ? sumBy(ret, "next_day_active_uv") / baseRet : null;
     const cards = [
-      { k: "平均次日留存率", v: avgRet == null ? "-" : pct2(avgRet), s: "区间内有效日期平均", c: "cyan" },
+      { k: "加权次日留存率", v: avgRet == null ? "-" : pct2(avgRet), s: "Σ次日回访 / Σ当日活跃", c: "cyan" },
       { k: "复购率", v: rep.repurchase_rate == null ? "-" : pct2(rep.repurchase_rate), s: "购买≥2 次 / 购买用户", c: "violet" },
       { k: "复购用户数", v: fmt(rep.repurchase_uv), s: "购买用户 " + fmt(rep.buyer_uv) + " 人", c: "blue" },
       { k: "人均购买次数", v: rep.avg_buy_cnt_per_buyer == null ? "-" : Number(rep.avg_buy_cnt_per_buyer).toFixed(2), s: "购买次数 / 购买用户", c: "orange" }
@@ -611,9 +661,8 @@
     if (ret.length) {
       const best = argMax(ret, "retention_rate");
       const worst = argMin(ret, "retention_rate");
-      ins("insightRetention", `区间平均次日留存率为 <b>${pct2(avgRet)}</b>，最高 ${pct2(best.retention_rate)}（${shortDate(best.dt)}），`
-        + `最低 <b class="warn">${pct2(worst.retention_rate)}</b>（${shortDate(worst.dt)}）。留存率波动反映当日新增与回流用户质量，`
-        + `低留存日应复盘拉新渠道与活动结构，优先沉淀高留存人群。`);
+      ins("insightRetention", `区间加权次日留存率为 <b>${pct2(avgRet)}</b>，单日最高 ${pct2(best.retention_rate)}（${shortDate(best.dt)}），`
+        + `最低 ${pct2(worst.retention_rate)}（${shortDate(worst.dt)}）。以所选日期为观察日，次日可以在筛选区间外；数据末日没有次日记录，不纳入计算。`);
     }
 
     const dist = ud ? ud.repDist : (D.repurchase_dist || []);
@@ -633,7 +682,7 @@
       const once = Number(onceRow.user_cnt || 0);
       const repeatShare = dTotal ? 1 - once / dTotal : 0;
       ins("insightRepurchase", `购买 1 次的用户占 <b>${pct1(1 - repeatShare)}</b>，2 次及以上占 <b class="warn">${pct1(repeatShare)}</b>。`
-        + `复购盘仍偏小，建议通过会员权益、跨品类推荐与二次购买券，把首购用户推向第 2 次购买，提升用户生命周期价值。`);
+        + `复购按购买日志次数定义；源数据没有订单号、金额或退款信息，不能据此估算订单复购率和客户营收价值。`);
     }
 
     const act = ud ? ud.act : (D.activity_dist || []);
@@ -658,12 +707,13 @@
   /* ====================== 商品类目 ====================== */
   function renderProduct() {
     const pd = productData();
+    $("#productRankHint").textContent = pd ? "所选区间候选集内，按购买次数排序" : "按购买次数排序";
     const items = (pd ? pd.allItems : (D.top_items || [])).slice(0, 15);
     chart("chartTopItems").setOption({
       grid: baseGrid({ left: 16, right: 66, top: 12, bottom: 18 }),
       tooltip: { ...tooltipBase(), trigger: "item", formatter: (p) => {
         const d = items[p.dataIndex];
-        return `商品 #${d.item_id}<br/>类目 #${d.category_id}<br/>浏览：${fmt(d.pv_cnt)}<br/>加购：${fmt(d.cart_cnt)}<br/>购买：${fmt(d.buy_cnt)}<br/>购买用户：${fmt(d.buyer_uv)}<br/>转化率：${pct(d.conversion_rate)}`;
+        return `商品 #${d.item_id}<br/>类目 #${d.category_id}<br/>浏览：${fmt(d.pv_cnt)}<br/>加购：${fmt(d.cart_cnt)}<br/>购买：${fmt(d.buy_cnt)}<br/>购买用户：${fmt(d.buyer_uv)}<br/>购买/浏览次数比：${pct(d.conversion_rate)}`;
       }},
       xAxis: { type: "value", axisLabel: { ...axisLabelStyle(), formatter: fmtW }, splitLine: splitLineStyle() },
       yAxis: {
@@ -682,28 +732,31 @@
       const top15Buy = sumBy(items, "buy_cnt");
       const first = items[0];
       const share = buyTotal ? top15Buy / buyTotal : 0;
-      ins("insightTopItems", `购买第一的商品 <b>#${first.item_id}</b>（类目 #${first.category_id}）成交 <b>${fmt(first.buy_cnt)}</b> 次、`
-        + `转化率 ${pct(first.conversion_rate)}；Top 15 合计 ${fmt(top15Buy)} 次，占全部购买的 ${pct1(share)}。`
+      ins("insightTopItems", `购买第一的商品 <b>#${first.item_id}</b>（类目 #${first.category_id}）购买日志 <b>${fmt(first.buy_cnt)}</b> 次、`
+        + `购买/浏览次数比 ${pct(first.conversion_rate)}；Top 15 合计 ${fmt(top15Buy)} 次，占全部购买的 ${pct1(share)}。`
         + `头部商品${share >= 0.2 ? "集中度较高" : "集中度不高"}，可作为爆款运营与关联推荐的核心，并用头部流量带动长尾商品。`);
     }
 
     const catAll = pd ? pd.catsAll : (D.category_kpi || []);
     const cats = catAll.slice(0, 12);
+    const catRateName = pd ? "加权日购买率" : "用户购买率";
+    const catBuyerName = pd ? "购买人日" : "购买用户";
+    const catUvName = pd ? "活跃人日" : "去重用户";
     const catChart = chart("chartCategories");
     catChart.setOption({
       grid: baseGrid({ right: 56 }),
       tooltip: { ...tooltipBase(), formatter: (ps) => {
         const idx = ps[0].dataIndex; const d = cats[idx];
-        return `类目 #${d.category_id}<br/>PV：${fmt(d.pv_cnt)}<br/>UV：${fmt(d.uv)}<br/>购买用户：${fmt(d.buyer_uv)}<br/>转化率：${pct(d.conversion_rate)}`;
+        return `类目 #${d.category_id}<br/>PV：${fmt(d.pv_cnt)}<br/>${catUvName}：${fmt(d.uv)}<br/>${catBuyerName}：${fmt(d.buyer_uv)}<br/>${catRateName}：${pct(d.conversion_rate)}`;
       }},
       xAxis: { type: "category", data: cats.map((r) => "#" + r.category_id), axisLabel: { ...axisLabelStyle(), fontSize: 10, rotate: 28 }, axisLine: { lineStyle: { color: "#dfe7f1" } } },
       yAxis: [
         { type: "value", name: "PV", axisLabel: { ...axisLabelStyle(), formatter: fmtW }, splitLine: splitLineStyle() },
-        { type: "value", name: "转化率", axisLabel: { ...axisLabelStyle(), formatter: (v) => (v * 100).toFixed(0) + "%" }, splitLine: { show: false } }
+        { type: "value", name: catRateName, axisLabel: { ...axisLabelStyle(), formatter: (v) => (v * 100).toFixed(0) + "%" }, splitLine: { show: false } }
       ],
       series: [
         { name: "PV", type: "bar", data: cats.map((r, i) => ({ value: r.pv_cnt, itemStyle: { color: PALETTE[i % PALETTE.length], borderRadius: [4, 4, 0, 0], cursor: "pointer" } })), barMaxWidth: 28 },
-        { name: "转化率", type: "line", yAxisIndex: 1, data: cats.map((r) => r.conversion_rate), symbolSize: 5, lineStyle: { width: 2, color: "#0f172a" }, itemStyle: { color: "#0f172a" } }
+        { name: catRateName, type: "line", yAxisIndex: 1, data: cats.map((r) => r.conversion_rate), symbolSize: 5, lineStyle: { width: 2, color: "#0f172a" }, itemStyle: { color: "#0f172a" } }
       ]
     });
     catChart.off("click");
@@ -714,17 +767,17 @@
     if (cats.length) {
       const c0 = cats[0];
       ins("insightCategories", `类目 <b>#${c0.category_id}</b> PV 最高（${fmtW(c0.pv_cnt)}，占 ${pct1(c0.pv_share)}），`
-        + `购买用户 ${fmt(c0.buyer_uv)} 人、转化率 ${pct(c0.conversion_rate)}。头部类目贡献主要流量，`
+        + `${catBuyerName} ${fmt(c0.buyer_uv)} ${pd ? "人日" : "人"}、${catRateName} ${pct(c0.conversion_rate)}。头部类目贡献主要流量，`
         + `可点击柱条下钻查看该类目 Top 商品，用于选品与详情页优化。`
-        + (pd ? " 区间口径：类目 UV 为各日去重后累计，转化率按 Σ购买用户 / ΣUV 计算。" : ""));
+        + (pd ? " 人日按每日去重后累计，不是区间去重人数；加权日购买率=购买人日/活跃人日。" : ""));
     }
 
     const scatter = catAll.map((r) => [Number(r.pv_cnt), Number(r.conversion_rate) * 100, Number(r.buyer_uv), r.category_id]);
     chart("chartCategoryScatter").setOption({
       grid: baseGrid({ left: 58, bottom: 40 }),
-      tooltip: { ...tooltipBase(), trigger: "item", formatter: (p) => `类目 #${p.value[3]}<br/>PV：${fmt(p.value[0])}<br/>转化率：${p.value[1].toFixed(2)}%<br/>购买用户：${fmt(p.value[2])}` },
+      tooltip: { ...tooltipBase(), trigger: "item", formatter: (p) => `类目 #${p.value[3]}<br/>PV：${fmt(p.value[0])}<br/>${catRateName}：${p.value[1].toFixed(2)}%<br/>${catBuyerName}：${fmt(p.value[2])}` },
       xAxis: { type: "log", name: "PV", nameTextStyle: { color: "#93a3b8", fontSize: 10 }, axisLabel: { ...axisLabelStyle(), formatter: fmtW }, splitLine: splitLineStyle() },
-      yAxis: { type: "value", name: "购买转化率", nameTextStyle: { color: "#93a3b8", fontSize: 10 }, axisLabel: { ...axisLabelStyle(), formatter: (v) => v.toFixed(1) + "%" }, splitLine: splitLineStyle() },
+      yAxis: { type: "value", name: catRateName, nameTextStyle: { color: "#93a3b8", fontSize: 10 }, axisLabel: { ...axisLabelStyle(), formatter: (v) => v.toFixed(1) + "%" }, splitLine: splitLineStyle() },
       series: [{
         type: "scatter",
         data: scatter,
@@ -739,7 +792,7 @@
         .sort((a, b) => Number(b.pv_cnt) - Number(a.pv_cnt))[0];
       const highHigh = catAll.filter((r) => Number(r.pv_cnt) >= pvMed && Number(r.conversion_rate) >= convMed)
         .sort((a, b) => Number(b.pv_cnt) - Number(a.pv_cnt))[0];
-      let html = "横轴为 PV 规模、纵轴为购买转化率，气泡大小代表购买用户数。";
+      let html = `横轴为 PV 规模、纵轴为${catRateName}，气泡大小代表${catBuyerName}。`;
       if (highLow) {
         html += `高流量但转化低于中位数的类目如 <b>#${highLow.category_id}</b>（PV ${fmtW(highLow.pv_cnt)}，转化 ${pct(highLow.conversion_rate)}），`
           + `是详情页、价格与评价优化的重点；`;
@@ -755,7 +808,7 @@
       grid: baseGrid({ left: 16, right: 66, top: 12, bottom: 18 }),
       tooltip: { ...tooltipBase(), trigger: "item", formatter: (p) => {
         const d = aband[p.dataIndex];
-        return `商品 #${d.item_id}<br/>类目 #${d.category_id}<br/>加购用户：${fmt(d.cart_uv)}<br/>加购后购买：${fmt(d.buyer_uv)}<br/>加购未购：${fmt(d.abandon_uv)}<br/>加购转化率：${pct(d.cart_to_buy_rate)}`;
+        return `商品 #${d.item_id}<br/>类目 #${d.category_id}<br/>加购用户：${fmt(d.cart_uv)}<br/>同区间也购买：${fmt(d.buyer_uv)}<br/>加购未购：${fmt(d.abandon_uv)}<br/>加购转化率：${pct(d.cart_to_buy_rate)}`;
       }},
       xAxis: { type: "value", axisLabel: { ...axisLabelStyle(), formatter: fmtW }, splitLine: splitLineStyle() },
       yAxis: { type: "category", inverse: true, data: aband.map((r) => `#${r.item_id}`), axisLabel: { ...axisLabelStyle(), fontSize: 10 }, axisTick: { show: false }, axisLine: { show: false } },
@@ -768,7 +821,7 @@
     if (aband.length) {
       const a0 = argMax(aband, "abandon_uv");
       const totalAbandon = sumBy(aband, "abandon_uv");
-      ins("insightCartAbandon", `加购未购人数最多的是商品 <b>#${a0.item_id}</b>（${fmt(a0.abandon_uv)} 人，加购后购买率仅 `
+      ins("insightCartAbandon", `加购未购人数最多的是商品 <b>#${a0.item_id}</b>（${fmt(a0.abandon_uv)} 人，加购用户购买覆盖率仅 `
         + `<b class="warn">${pct(a0.cart_to_buy_rate)}</b>）；Top 15 合计 ${fmt(totalAbandon)} 人。`
         + `加购后未购买是距成交最近的流失，建议对这类商品做定向发券、库存与价格提醒，促成临门一脚。`);
     }
@@ -850,19 +903,26 @@
     if (seg.length) {
       const sTop = argMax(seg, "user_cnt");
       ins("insightSegment", `占比最高的分层是 <b>${sTop.segment_name}</b>（${fmt(sTop.user_cnt)} 人，占 ${pct1(sTop.user_ratio)}，`
-        + `人均行为 ${Number(sTop.avg_behavior).toFixed(1)} 次）。应对高价值分层做留存维护，对低活跃分层做唤醒与首购激励，`
+        + `人均行为 ${Number(sTop.avg_behavior).toFixed(1)} 次）。可对高活跃高频分层做回访维护，对低活跃分层做唤醒与首购激励，`
         + `实现分层差异化运营。`);
     }
 
     const bl = ud ? ud.bl : (D.buyer_level || []);
+    const levelColors = ["#94a3b8", "#16c5d8", "#3b82f6", "#7c6cf6"];
+    $("#buyerLegend").innerHTML = bl.map(r =>
+      `<span style="--level-color:${levelColors[r.level_order - 1]}">${r.buyer_level}<b>${fmt(r.user_cnt)}</b>${pct1(r.user_ratio)}</span>`
+    ).join("");
     chart("chartBuyerLevel").setOption({
-      tooltip: { ...tooltipBase(), trigger: "item", formatter: (p) => `${p.name}<br/>用户数：${fmt(p.value)}<br/>占比：${pct1(p.data.ratio)}` },
-      legend: { bottom: 0, textStyle: { color: "#6b7a90", fontSize: 10 } },
+      title: {
+        text: fmt(sumBy(bl, "user_cnt")), subtext: "用户总数", left: "center", top: "middle",
+        itemGap: 4, textStyle: { color: "#16263c", fontSize: 21 }
+      },
+      tooltip: { ...tooltipBase(), trigger: "item", formatter: p => `${p.name}<br/>用户数：${fmt(p.value)}<br/>占比：${pct(p.data.ratio)}` },
       series: [{
-        type: "pie", radius: ["0%", "62%"], center: ["50%", "44%"], roseType: "radius",
+        type: "pie", radius: ["56%", "92%"], center: ["50%", "50%"],
         itemStyle: { borderColor: "#fff", borderWidth: 2 },
         label: { show: false },
-        data: bl.map((r, i) => ({ name: r.buyer_level, value: r.user_cnt, ratio: r.user_ratio, itemStyle: { color: ["#94a3b8", "#16c5d8", "#3b82f6", "#7c6cf6"][i % 4] } }))
+        data: bl.map(r => ({ name: r.buyer_level, value: r.user_cnt, ratio: r.user_ratio, itemStyle: { color: levelColors[r.level_order - 1] } }))
       }]
     });
     if (bl.length) {
@@ -889,6 +949,7 @@
         + `夜间低谷明显，资源投放应聚焦高峰时段。`);
     }
 
+    const hourRateName = ud ? "加权日购买率" : "用户购买率";
     chart("chartHour").setOption({
       grid: baseGrid({ right: 62 }),
       tooltip: { ...tooltipBase(), formatter: (ps) => {
@@ -905,7 +966,7 @@
       series: [
         { name: "PV", type: "bar", data: hr.map((r) => r.pv_cnt), barMaxWidth: 16, itemStyle: { color: "rgba(22,197,216,.72)", borderRadius: [3, 3, 0, 0] } },
         { name: "购买次数", type: "bar", data: hr.map((r) => r.buy_cnt), barMaxWidth: 16, itemStyle: { color: "rgba(124,108,246,.72)", borderRadius: [3, 3, 0, 0] } },
-        { name: "购买转化率", type: "line", yAxisIndex: 1, smooth: true, data: hr.map((r) => r.conversion_rate), symbolSize: 5, lineStyle: { width: 2.2, color: "#f59e0b" }, itemStyle: { color: "#f59e0b" } }
+        { name: hourRateName, type: "line", yAxisIndex: 1, smooth: true, data: hr.map((r) => r.conversion_rate), symbolSize: 5, lineStyle: { width: 2.2, color: "#f59e0b" }, itemStyle: { color: "#f59e0b" } }
       ]
     });
     if (hr.length) {
@@ -915,9 +976,9 @@
       const lowH = argMin(hr, "pv_cnt");
       const bestConv = argMax(cand.length ? cand : hr, "conversion_rate");
       ins("insightHour", `PV 峰值出现在 <b>${peak.hour_key}:00</b>（${fmtW(peak.pv_cnt)}，占全天 ${pct1(peak.pv_share)}），`
-        + `${lowH.hour_key}:00 最低；在主要流量时段中，<b class="good">${bestConv.hour_key}:00</b> 的购买转化率最高`
+        + `${lowH.hour_key}:00 最低；在主要流量时段中，<b class="good">${bestConv.hour_key}:00</b> 的${hourRateName}最高`
         + `（${pct(bestConv.conversion_rate)}）。建议把推送与促销集中在高流量且高转化时段，提升触达与成交效率。`
-        + (ud ? " 区间口径：UV 为各日去重后累计，转化率按 Σ购买用户 / ΣUV 计算。" : ""));
+        + (ud ? " 自选区间按活跃人日和购买人日累计，加权日购买率=购买人日/活跃人日，不是区间去重用户购买率。" : ""));
     }
 
     $("#segmentTable tbody").innerHTML = seg.map((r) => `
@@ -928,6 +989,69 @@
   }
 
   /* ====================== 筛选与导航 ====================== */
+  function renderCrossTheme() {
+    const { segments, categories, hours } = D.cross_theme || {};
+    if (!segments?.length || !Array.isArray(categories) || !hours?.length) {
+      const error = $("#crossError");
+      error.textContent = "跨主题数据未加载完整。请按 Ctrl + F5 刷新，或检查 dashboard/data 下的 bundle.js 和 cross_theme.json。";
+      for (const child of $("#view-cross").children) child.classList.toggle("hidden", child !== error);
+      return;
+    }
+    const filters = $("#segmentFilters");
+    const groups = [...new Set(segments.map(r => r.user_segment))];
+    const selectGroup = name => {
+      for (const button of filters.children) {
+        button.setAttribute("aria-pressed", String(button.textContent === name));
+      }
+      const rows = segments.filter(r => r.user_segment === name);
+      const first = rows[0];
+      const users = D.user_segment.find(r => r.segment_name === name).user_cnt;
+      $("#crossSegments tbody").innerHTML = rows.map(r => `
+        <tr><td>#${r.category_id}</td><td><span class="share" aria-hidden="true"><i style="width:${100 * r.behavior_cnt / first.behavior_cnt}%"></i></span>${fmt(r.behavior_cnt)}</td>
+        <td>${pct(r.behavior_cnt / r.segment_total)}</td>
+        <td>${fmt(r.active_uv)}</td><td>${fmt(r.buy_cnt)}</td></tr>`).join("");
+      ins("crossSummary", `本组共 <b>${fmt(users)}</b> 人，行为次数最多的类目为 <b>#${first.category_id}</b>，覆盖 ${fmt(first.active_uv)} 人（${pct(first.active_uv / users)}）。排名反映互动量，购买次数单独列示。`);
+    };
+    if (!filters.children.length) {
+      for (const name of groups) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = name;
+        button.onclick = () => selectGroup(name);
+        filters.appendChild(button);
+      }
+      if (groups.length) selectGroup(groups[0]);
+    }
+    const benchmark = categories[0];
+    $("#crossBenchmark").textContent = benchmark
+      ? `在浏览量前 100 的类目中，筛选浏览量不低于均值（${fmt(benchmark.avg_pv)}）且购买率低于均值（${pct(benchmark.avg_rate)}）的类目。`
+      : "当前没有同时满足两个条件的类目。";
+    $("#crossCategories tbody").innerHTML = categories.map(r => `
+      <tr><td>#${r.category_id}</td><td>${fmt(r.pv_cnt)}</td><td>${fmt(r.uv)}</td>
+      <td>${fmt(r.buyer_uv)}</td><td>${pct(r.buyer_rate)}</td></tr>`).join("");
+    chart("chartCrossHours").setOption({
+      grid: baseGrid({ left: 4, right: 4, top: 48, bottom: 8 }),
+      legend: { top: 0 },
+      tooltip: { ...tooltipBase(), confine: true, formatter: ([point]) => {
+        const r = hours[point.dataIndex];
+        return `${r.hour_key} 时<br/>浏览量：${fmt(r.pv_cnt)}<br/>买家 / 活跃人数：${fmt(r.buyer_uv)} / ${fmt(r.uv)}<br/>购买率：${pct(r.buyer_rate)}`;
+      }},
+      xAxis: { type: "category", data: hours.map(r => r.hour_key + "时"), axisLabel: axisLabelStyle() },
+      yAxis: [
+        { type: "value", axisLabel: { ...axisLabelStyle(), formatter: fmtW }, splitLine: splitLineStyle() },
+        { type: "value", axisLabel: { ...axisLabelStyle(), formatter: pct1 }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: "浏览量", type: "bar", data: hours.map(r => r.pv_cnt), itemStyle: { color: PALETTE[0] } },
+        { name: "购买率", type: "line", yAxisIndex: 1, data: hours.map(r => r.buyer_rate), color: PALETTE[2] }
+      ]
+    });
+    if (hours.length) {
+      const peak = argMax(hours, "pv_cnt"), best = argMax(hours, "buyer_rate");
+      ins("crossHoursSummary", `<b>${peak.hour_key} 时</b>浏览量最高（${fmt(peak.pv_cnt)} 次），<b>${best.hour_key} 时</b>购买率最高（${pct(best.buyer_rate)}）。`);
+    }
+  }
+
   function setupFilters() {
     const rows = D.overview || [];
     if (!rows.length) return;
@@ -966,18 +1090,22 @@
   }
 
   const VIEW_TITLES = {
+    cross: ["跨主题分析", "用户与商品、流量与购买表现的全周期对照"],
     overview: ["数仓概览", "分层架构、数据质量与指标口径"],
     dashboard: ["大盘概览", "流量规模、行为构成与每日购买率"],
-    funnel: ["转化漏斗", "浏览 → 收藏 → 加购 → 购买 的链路转化"],
+    funnel: ["行为到达", "区间去重与嵌套到达比例，不要求同商品或行为先后"],
     retention: ["留存复购", "次日留存、复购率与用户活跃深度"],
     product: ["商品类目", "热门商品、类目分布与加购未购分析"],
-    user: ["用户时段", "RFM 分层、买家层级与 24 小时行为节律"]
+    user: ["用户时段", "最近活跃、活跃天数、购买次数分层与 24 小时行为节律"]
   };
 
   function activateView(v) {
     if (!VIEW_TITLES[v]) v = "overview";
     $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
     $$(".view").forEach((s) => s.classList.toggle("active", s.id === "view-" + v));
+    $(".filters").classList.toggle("hidden", v === "cross");
+    $("#crossPeriod").classList.toggle("hidden", v !== "cross");
+    $("#crossPeriod").textContent = `全周期  ${state.min} 至 ${state.max}`;
     $("#pageTitle").textContent = VIEW_TITLES[v][0];
     $("#pageSub").textContent = VIEW_TITLES[v][1];
     requestAnimationFrame(() => {
@@ -987,6 +1115,7 @@
       if (v === "retention") renderRetention();
       if (v === "product") renderProduct();
       if (v === "user") renderUser();
+      if (v === "cross") renderCrossTheme();
     });
   }
 

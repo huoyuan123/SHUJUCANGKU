@@ -1,6 +1,6 @@
 {
-  "source_zip": "C:\\Users\\27871\\Desktop\\数据仓库\\data\\taobao_behavior_sample.zip",
-  "raw_csv": "C:\\Users\\27871\\Desktop\\数据仓库\\data\\UserBehavior_raw.csv",
+  "source_zip": "data/taobao_behavior_sample.zip",
+  "raw_csv": "data/UserBehavior_raw.csv",
   "dataset": "淘宝移动端用户行为数据集（tianchi_mobile_recommend_train_user）",
   "source_note": "阿里天池淘宝移动端用户行为数据集（tianchi_mobile_recommend_train_user 公开镜像，2014-11-18~2014-12-18）",
   "source_fields": [
@@ -30,6 +30,9 @@
   "rows_read": 12256906,
   "rows_kept": 12256906,
   "rows_written": 12256906,
+  "dwd_rejected_rows": 0,
+  "dwd_rejection_reasons": {},
+  "dwd_accepted_behavior_count": 12256906,
   "invalid_rows": {
     "bad_field_count": 0,
     "bad_value": 0
@@ -61,5 +64,5 @@
   "max_timestamp": 1418914800,
   "min_time_utc8": "2014-11-18 00:00:00",
   "max_time_utc8": "2014-12-18 23:00:00",
-  "generated_at": "2026-11-12 22:24:35"
+  "generated_at": "2026-11-15 23:05:46"
 }

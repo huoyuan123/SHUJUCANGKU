@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>淘宝用户行为离线数据仓库 · 分析看板</title>
-<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/style.css?v=cross-2">
 </head>
 <body>
 <aside class="sidebar">
@@ -23,7 +23,7 @@
       <span class="nav-ico">◨</span><span>大盘概览</span>
     </button>
     <button class="nav-item" data-view="funnel">
-      <span class="nav-ico">▽</span><span>转化漏斗</span>
+      <span class="nav-ico">▽</span><span>行为到达</span>
     </button>
     <button class="nav-item" data-view="retention">
       <span class="nav-ico">↻</span><span>留存复购</span>
@@ -33,6 +33,9 @@
     </button>
     <button class="nav-item" data-view="user">
       <span class="nav-ico">◉</span><span>用户时段</span>
+    </button>
+    <button class="nav-item" data-view="cross">
+      <span class="nav-ico">⊞</span><span>跨主题分析</span>
     </button>
   </nav>
   <div class="sidebar-foot">
@@ -48,6 +51,7 @@
       <h1 id="pageTitle">数仓概览</h1>
       <p id="pageSub">分层架构、数据质量与指标口径</p>
     </div>
+    <span id="crossPeriod" class="badge hidden"></span>
     <div class="filters">
       <label class="filter-label">开始日期
         <input type="date" id="dateFrom">
@@ -123,9 +127,12 @@
     <div class="card">
       <div class="card-head">
         <h2>分层表规模</h2>
-        <span class="card-hint">各层核心表行数</span>
+        <span class="card-hint">行数（对数刻度）</span>
       </div>
-      <div class="chart chart-sm" id="chartLayers"></div>
+      <div id="layerFilters" class="chart-filters" role="group" aria-label="选择数据层"></div>
+      <div class="layer-scroll">
+        <div class="chart" id="chartLayers"></div>
+      </div>
       <div class="insight" id="insightLayers"></div>
     </div>
   </section>
@@ -171,13 +178,13 @@
     </div>
   </section>
 
-  <!-- ===================== 转化漏斗 ===================== -->
+  <!-- ===================== 行为到达 ===================== -->
   <section class="view" id="view-funnel">
     <div class="grid grid-2-1">
       <div class="card">
         <div class="card-head">
-          <h2>整体转化漏斗</h2>
-          <span class="card-hint">周期内去重用户数</span>
+          <h2>区间行为到达分层</h2>
+          <span class="card-hint">区间去重；不要求同商品或行为先后</span>
         </div>
         <div class="chart chart-lg" id="chartFunnel"></div>
         <div class="insight" id="insightFunnel"></div>
@@ -193,7 +200,7 @@
     <div class="card">
       <div class="card-head">
         <h2>每日转化率趋势</h2>
-        <span class="card-hint">浏览→收藏 / 收藏→加购 / 加购→购买 / 浏览→购买</span>
+          <span class="card-hint">按日统计各行为层级的到达人数比例</span>
       </div>
       <div class="chart" id="chartFunnelDaily"></div>
       <div class="insight" id="insightFunnelDaily"></div>
@@ -237,7 +244,7 @@
       <div class="card">
         <div class="card-head">
           <h2>热门商品 Top 15</h2>
-          <span class="card-hint">按购买次数排序</span>
+          <span class="card-hint" id="productRankHint">按购买次数排序</span>
         </div>
         <div class="chart" id="chartTopItems"></div>
         <div class="insight" id="insightTopItems"></div>
@@ -276,7 +283,7 @@
       </div>
       <div class="table-wrap">
         <table class="table" id="itemTable">
-          <thead><tr><th>排名</th><th>商品ID</th><th>类目ID</th><th>浏览</th><th>加购</th><th>购买</th><th>购买用户</th><th>转化率</th></tr></thead>
+          <thead><tr><th>排名</th><th>商品ID</th><th>类目ID</th><th>浏览</th><th>加购</th><th>购买</th><th>购买用户</th><th>购买/浏览次数比</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -289,8 +296,8 @@
     <div class="grid grid-3">
       <div class="card">
         <div class="card-head">
-          <h2>用户 RFM 分层</h2>
-          <span class="card-hint">简化 RFM 规则</span>
+          <h2>活跃与购买行为分层</h2>
+          <span class="card-hint">最近活跃、活跃天数、购买次数；不含金额</span>
         </div>
         <div class="chart chart-md" id="chartSegment"></div>
         <div class="insight" id="insightSegment"></div>
@@ -300,7 +307,8 @@
           <h2>买家层级</h2>
           <span class="card-hint">按购买次数分层</span>
         </div>
-        <div class="chart chart-md" id="chartBuyerLevel"></div>
+        <div class="chart" id="chartBuyerLevel"></div>
+        <div id="buyerLegend"></div>
         <div class="insight" id="insightBuyerLevel"></div>
       </div>
       <div class="card">
@@ -334,6 +342,42 @@
     </div>
   </section>
 
+  <section class="view" id="view-cross">
+    <div class="card hidden" id="crossError" role="alert"></div>
+    <div class="card">
+      <div class="card-head">
+        <h2>不同人群最常互动的三个类目</h2>
+        <span class="card-hint">按浏览、收藏、加购和购买的总次数排名</span>
+      </div>
+      <div id="segmentFilters" class="chart-filters" role="group" aria-label="选择用户分层"></div>
+      <div class="table-wrap">
+        <table class="table" id="crossSegments">
+          <thead><tr><th>类目</th><th>行为次数</th><th>占本组行为总量</th><th>活跃人数</th><th>购买次数</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="insight" id="crossSummary" aria-live="polite"></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head"><h2>高浏览量、低购买率的类目</h2><span class="card-hint">按购买率从低到高，最多 10 个</span></div>
+        <p class="card-hint" id="crossBenchmark"></p>
+        <div class="table-wrap">
+          <table class="table" id="crossCategories">
+            <thead><tr><th>类目</th><th>浏览量</th><th>活跃人数</th><th>买家人数</th><th>购买率</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>各时段流量与购买率</h2><span class="card-hint">北京时间</span></div>
+        <div class="chart" id="chartCrossHours"></div>
+        <div class="insight" id="crossHoursSummary"></div>
+      </div>
+    </div>
+    <p class="card-hint">本页使用全周期画像。人群选择只更新上方榜单。下方购买率按各类目或各小时的去重买家人数除以活跃人数计算。</p>
+  </section>
+
   <footer class="footer">
     <span>数据来源：阿里天池《淘宝移动端用户行为数据集》（tianchi_mobile_recommend_train_user，2014-11-18 ~ 2014-12-18）</span>
     <span id="footerMeta">--</span>
@@ -341,7 +385,7 @@
 </main>
 
 <script src="assets/echarts.min.js"></script>
-<script src="data/bundle.js"></script>
-<script src="assets/app.js"></script>
+<script src="data/bundle.js?v=cross-2"></script>
+<script src="assets/app.js?v=cross-2"></script>
 </body>
 </html>

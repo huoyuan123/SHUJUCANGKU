@@ -1,0 +1,10 @@
+{
+  "dataset": "tianchi_mobile_recommend_train_user",
+  "source_url": "https://www.kaggle.com/api/v1/datasets/download/yijiajia/taobao-userbehavior?datasetVersionNumber=1",
+  "mirror": "https://www.kaggle.com/datasets/yijiajia/taobao-userbehavior",
+  "dataset_version": 1,
+  "bytes": 134707448,
+  "sha256": "68ba70bd6727033b71ef9780ece65933adff3e4310c4e21d76a11577d3b26ad1",
+  "zip_crc_verified": true,
+  "verified_at": "2026-11-15T15:05:12.600331+00:00"
+}

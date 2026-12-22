@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+import platform
+import sys
 from datetime import date, datetime
 from decimal import Decimal
 
 import pyodbc
 
-from config import DASHBOARD_DATA_DIR, LOG_DIR, ODBC_CONN_STR, PROFILE_JSON
+from config import DASHBOARD_DATA_DIR, LOG_DIR, ODBC_CONN_STR, PROFILE_JSON, SQL_DIR
 
 
 def to_jsonable(v):
@@ -93,9 +95,9 @@ def build_range_data(cn) -> dict:
     user_idx = {u: i for i, u in enumerate(users)}
 
     user_days = [
-        [user_idx[int(u)], day_idx[d], int(b), int(y)]
-        for u, d, b, y in cn.execute(
-            "SELECT user_id, dt, behavior_cnt, buy_cnt FROM dws.user_day_agg").fetchall()
+        [user_idx[int(u)], day_idx[d], int(b), int(y), int(pv), int(fav), int(cart)]
+        for u, d, b, y, pv, fav, cart in cn.execute(
+            "SELECT user_id, dt, behavior_cnt, buy_cnt, pv_cnt, fav_cnt, cart_cnt FROM dws.user_day_agg").fetchall()
     ]
 
     hour_days = [
@@ -156,6 +158,24 @@ def build_range_data(cn) -> dict:
     }
 
 
+def build_cross_theme(cn) -> dict:
+    """与 SSMS 共用同一个只读查询，避免把榜单截断到看板的候选表。"""
+    sql = (SQL_DIR / "50_subject_analysis_examples.sql").read_text(encoding="utf-8-sig")
+    result = {}
+    cur = cn.execute(sql)
+    try:
+        for key in ("segments", "categories", "hours"):
+            if key != "segments" and not cur.nextset():
+                raise ValueError(f"跨主题分析缺少结果集 {key}")
+            columns = [column[0] for column in cur.description]
+            result[key] = [dict(zip(columns, map(to_jsonable, row))) for row in cur]
+        if cur.nextset():
+            raise ValueError("跨主题 SQL 返回了额外结果集")
+    finally:
+        cur.close()
+    return result
+
+
 def write_bundle() -> None:
     p = DASHBOARD_DATA_DIR / "bundle.js"
     payload = json.dumps(BUNDLE, ensure_ascii=False, separators=(",", ":"))
@@ -187,33 +207,22 @@ def main() -> None:
             cn, "SELECT * FROM ads.buyer_level_dist ORDER BY level_order"))
         write("kpi_dict", fetch_dicts(cn, "SELECT * FROM ads.kpi_dict ORDER BY kpi_code"))
         write_compact("range", build_range_data(cn))
+        write("cross_theme", build_cross_theme(cn))
 
-        layer_counts = [
-            {"layer": "ODS", "table": "ods.user_behavior_raw",
-             "rows": cn.execute("SELECT COUNT_BIG(*) FROM ods.user_behavior_raw").fetchone()[0]},
-            {"layer": "DWD", "table": "dwd.fact_user_behavior",
-             "rows": cn.execute("SELECT COUNT_BIG(*) FROM dwd.fact_user_behavior").fetchone()[0]},
-            {"layer": "DWD", "table": "dwd.dim_user",
-             "rows": cn.execute("SELECT COUNT_BIG(*) FROM dwd.dim_user").fetchone()[0]},
-            {"layer": "DWD", "table": "dwd.dim_item",
-             "rows": cn.execute("SELECT COUNT_BIG(*) FROM dwd.dim_item").fetchone()[0]},
-            {"layer": "DWD", "table": "dwd.dim_category",
-             "rows": cn.execute("SELECT COUNT_BIG(*) FROM dwd.dim_category").fetchone()[0]},
-            {"layer": "DWS", "table": "dws.user_day_agg",
-             "rows": cn.execute("SELECT COUNT_BIG(*) FROM dws.user_day_agg").fetchone()[0]},
-            {"layer": "DWS", "table": "dws.item_day_agg",
-             "rows": cn.execute("SELECT COUNT_BIG(*) FROM dws.item_day_agg").fetchone()[0]},
-            {"layer": "DWS", "table": "dws.user_period_agg",
-             "rows": cn.execute("SELECT COUNT_BIG(*) FROM dws.user_period_agg").fetchone()[0]},
-            {"layer": "DWS", "table": "dws.item_period_agg",
-             "rows": cn.execute("SELECT COUNT_BIG(*) FROM dws.item_period_agg").fetchone()[0]},
-            {"layer": "ADS", "table": "ads.overview_daily",
-             "rows": cn.execute("SELECT COUNT_BIG(*) FROM ads.overview_daily").fetchone()[0]},
-        ]
+        layer_counts = fetch_dicts(cn, """
+            SELECT UPPER(s.name) AS layer, s.name + '.' + t.name AS [table], SUM(p.rows) AS rows
+            FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id
+            JOIN sys.partitions p ON p.object_id=t.object_id AND p.index_id IN (0,1)
+            WHERE s.name IN ('ods','dwd','dws','ads')
+            GROUP BY s.name,t.name ORDER BY s.name,t.name""")
         write("layer_counts", layer_counts)
 
         profile = json.loads(PROFILE_JSON.read_text(encoding="utf-8")) if PROFILE_JSON.exists() else {}
         meta = {
+            "data_version": 2,
+            "runtime": {"python": sys.version.split()[0], "platform": platform.platform(),
+                        "sql_server": cn.getinfo(pyodbc.SQL_DBMS_VER),
+                        "odbc_driver": cn.getinfo(pyodbc.SQL_DRIVER_NAME)},
             "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "project": "淘宝用户行为离线数据仓库（ODS-DWD-DWS-ADS）",
             "data_source": profile.get("source_note", "阿里天池 UserBehavior 数据集"),

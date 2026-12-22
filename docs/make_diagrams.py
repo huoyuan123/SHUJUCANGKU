@@ -38,7 +38,7 @@ def architecture():
     steps = [
         ("数据源", "淘宝移动端行为\n阿里天池日志", "#5b6b80", "原始粒度（6 字段）"),
         ("ODS", "贴源层\n原文落库（非维度模型）", CYAN, "贴源·可追溯"),
-        ("DWD", "明细层\n清洗·去重·星型模型", BLUE, "事务事实 + 6 一致性维度"),
+        ("DWD", "明细层\n清洗·小时合并·星型模型", BLUE, "事务事实 + 6 一致性维度"),
         ("DWS", "汇总层\n按主题域派生聚合事实", VIOLET, "4 主题域·12 表"),
         ("ADS", "应用层\nKPI 宽表·看板", ORANGE, "应用宽表·17 表"),
     ]
@@ -50,7 +50,7 @@ def architecture():
             arrow(ax, x - gap + 0.03, 2.1, x - 0.03, 2.1, color=c)
         ax.text(x + w / 2, 0.95, lab, ha="center", fontsize=9.5, color=MUTED)
         x += w + gap
-    ax.text(5.6, 3.85, "淘宝用户行为离线数据仓库分层架构", ha="center",
+    ax.text(5.6, 3.85, "淘宝用户行为数仓系统分层架构", ha="center",
             fontsize=17, fontweight="bold", color=NAVY)
     ax.text(5.6, 3.35, "星型模型落地在 DWD；DWS/ADS 是基于星型模型的派生汇总与应用层", ha="center",
             fontsize=10.5, color=MUTED)
@@ -103,7 +103,7 @@ def bus_matrix():
 def subject_marts():
     # 面向主题的分析：四个主题域及其 DWS/ADS 支撑表
     domains = [
-        ("用户主题", "留存 / 复购 / RFM / 买家层级", "#16c5d8",
+        ("用户主题", "留存 / 复购 / 行为分层 / 买家层级", "#16c5d8",
          ["dws.user_day_agg", "dws.user_period_agg", "dws.funnel_day_agg"],
          ["ads.retention_daily", "ads.repurchase_*", "ads.user_segment",
           "ads.buyer_level_dist", "ads.user_activity_dist"], "留存复购 / 用户时段"),
@@ -117,7 +117,7 @@ def subject_marts():
           "dws.weekday_agg", "dws.behavior_period_agg"],
          ["ads.overview_daily", "ads.hour_trend", "ads.weekday_trend",
           "ads.behavior_mix"], "大盘概览 / 用户时段"),
-        ("转化主题", "浏览→收藏→加购→购买漏斗", "#f59e0b",
+        ("转化主题", "浏览→收藏及更深→加购及更深→购买漏斗", "#f59e0b",
          ["dws.funnel_day_agg", "dws.user_period_agg", "dws.category_period_agg",
           "dws.cart_abandon_item_agg"],
          ["ads.funnel_overall", "ads.funnel_daily", "ads.category_kpi",
@@ -171,7 +171,7 @@ def star_schema():
         (0.45, 0.45, 2.35, 0.95, "dim_hour", "小时维"),
         (3.55, 0.35, 2.35, 0.95, "dim_behavior", "行为类型维"),
         (4.15, 4.75, 1.70, 0.80, "dim_category", "类目维"),
-        (7.20, 4.55, 2.35, 0.95, "dim_user", "用户维（RFM 画像）"),
+        (7.20, 4.55, 2.35, 0.95, "dim_user", "用户维（行为画像）"),
         (7.20, 0.45, 2.35, 0.95, "dim_item", "商品维"),
     ]
     c = (5.0, 3.0)
@@ -185,7 +185,7 @@ def star_schema():
         box(ax, x, y, w, h, t, s, color=BLUE, fs=11, sfs=8.5)
     ax.text(5, 5.85, "DWD 星型模型（事务事实表 + 6 一致性维度）", ha="center",
             fontsize=15, fontweight="bold", color=NAVY)
-    ax.text(5, -0.10, "粒度：用户 × 商品 × 类目 × 行为 × 时刻  |  度量：behavior_cnt（可加）  |  退化属性：event_ts、event_time、dt",
+    ax.text(5, -0.10, "粒度：用户 × 商品 × 类目 × 行为 × 北京时间小时  |  度量：behavior_cnt（同小时原始记录次数，可加）  |  退化属性：event_ts、event_time、dt",
             ha="center", fontsize=8.6, color=MUTED)
     ax.text(5, -0.34, "维度外键：user_id / item_id / category_id / date_key / hour_key / behavior_code",
             ha="center", fontsize=8.6, color=MUTED)
@@ -201,10 +201,10 @@ def etl_flow():
         ("① 数据获取", "Kaggle 镜像分片并行下载\nzip 完整性校验", CYAN),
         ("② 数据预处理", "解压·字段校验·类型校验\nCRLF→LF·生成审计 Profile", GREEN),
         ("③ ODS 装载", "BULK INSERT 导入\n原始 6 字段原样落地", CYAN),
-        ("④ DWD 加工", "时区转换·精确去重\n维度关联·星型建模", BLUE),
+        ("④ DWD 加工", "时区还原·小时合并\n维度关联·星型建模", BLUE),
         ("⑤ DWS 汇总", "用户/商品/类目/时段\n主题轻聚合", VIOLET),
-        ("⑥ ADS 应用", "KPI 宽表·漏斗·留存\nTopN·RFM 分层", ORANGE),
-        ("⑦ 质检与导出", "19 项一致性校验\nJSON + bundle.js 导出", GREEN),
+        ("⑥ ADS 应用", "KPI 宽表·行为到达·留存\nTopN·用户行为分层", ORANGE),
+        ("⑦ 质检与导出", "35 项质量校验\nJSON + bundle.js 导出", GREEN),
     ]
     fig, ax = plt.subplots(figsize=(12.5, 3.4), dpi=170)
     ax.set_xlim(0, 12.5); ax.set_ylim(0, 3.2); ax.axis("off")

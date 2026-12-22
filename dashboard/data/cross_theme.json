@@ -1,0 +1,416 @@
+{
+  "segments": [
+    {
+      "segment_order": 1,
+      "user_segment": "高活跃高频买家",
+      "rn": 1,
+      "category_id": 1863,
+      "behavior_cnt": 197395,
+      "active_uv": 2050,
+      "buy_cnt": 1120,
+      "segment_total": 5784571
+    },
+    {
+      "segment_order": 1,
+      "user_segment": "高活跃高频买家",
+      "rn": 2,
+      "category_id": 13230,
+      "behavior_cnt": 185592,
+      "active_uv": 1964,
+      "buy_cnt": 501,
+      "segment_total": 5784571
+    },
+    {
+      "segment_order": 1,
+      "user_segment": "高活跃高频买家",
+      "rn": 3,
+      "category_id": 5027,
+      "behavior_cnt": 175141,
+      "active_uv": 1931,
+      "buy_cnt": 429,
+      "segment_total": 5784571
+    },
+    {
+      "segment_order": 2,
+      "user_segment": "活跃低频买家",
+      "rn": 1,
+      "category_id": 1863,
+      "behavior_cnt": 52425,
+      "active_uv": 880,
+      "buy_cnt": 115,
+      "segment_total": 1588370
+    },
+    {
+      "segment_order": 2,
+      "user_segment": "活跃低频买家",
+      "rn": 2,
+      "category_id": 5027,
+      "behavior_cnt": 50205,
+      "active_uv": 813,
+      "buy_cnt": 61,
+      "segment_total": 1588370
+    },
+    {
+      "segment_order": 2,
+      "user_segment": "活跃低频买家",
+      "rn": 3,
+      "category_id": 13230,
+      "behavior_cnt": 46944,
+      "active_uv": 825,
+      "buy_cnt": 44,
+      "segment_total": 1588370
+    },
+    {
+      "segment_order": 3,
+      "user_segment": "一般买家",
+      "rn": 1,
+      "category_id": 1863,
+      "behavior_cnt": 38950,
+      "active_uv": 1367,
+      "buy_cnt": 261,
+      "segment_total": 1492478
+    },
+    {
+      "segment_order": 3,
+      "user_segment": "一般买家",
+      "rn": 2,
+      "category_id": 13230,
+      "behavior_cnt": 30219,
+      "active_uv": 1247,
+      "buy_cnt": 96,
+      "segment_total": 1492478
+    },
+    {
+      "segment_order": 3,
+      "user_segment": "一般买家",
+      "rn": 3,
+      "category_id": 5894,
+      "behavior_cnt": 29018,
+      "active_uv": 1117,
+      "buy_cnt": 105,
+      "segment_total": 1492478
+    },
+    {
+      "segment_order": 4,
+      "user_segment": "高频低近期活跃买家",
+      "rn": 1,
+      "category_id": 1863,
+      "behavior_cnt": 90394,
+      "active_uv": 1328,
+      "buy_cnt": 504,
+      "segment_total": 2893611
+    },
+    {
+      "segment_order": 4,
+      "user_segment": "高频低近期活跃买家",
+      "rn": 2,
+      "category_id": 13230,
+      "behavior_cnt": 82091,
+      "active_uv": 1237,
+      "buy_cnt": 200,
+      "segment_total": 2893611
+    },
+    {
+      "segment_order": 4,
+      "user_segment": "高频低近期活跃买家",
+      "rn": 3,
+      "category_id": 5894,
+      "behavior_cnt": 76747,
+      "active_uv": 1187,
+      "buy_cnt": 291,
+      "segment_total": 2893611
+    },
+    {
+      "segment_order": 5,
+      "user_segment": "浏览未购",
+      "rn": 1,
+      "category_id": 5894,
+      "behavior_cnt": 14868,
+      "active_uv": 304,
+      "buy_cnt": 0,
+      "segment_total": 497876
+    },
+    {
+      "segment_order": 5,
+      "user_segment": "浏览未购",
+      "rn": 2,
+      "category_id": 1863,
+      "behavior_cnt": 14083,
+      "active_uv": 372,
+      "buy_cnt": 0,
+      "segment_total": 497876
+    },
+    {
+      "segment_order": 5,
+      "user_segment": "浏览未购",
+      "rn": 3,
+      "category_id": 13230,
+      "behavior_cnt": 11927,
+      "active_uv": 346,
+      "buy_cnt": 0,
+      "segment_total": 497876
+    }
+  ],
+  "categories": [
+    {
+      "category_id": 10533,
+      "pv_cnt": 64242,
+      "uv": 3382,
+      "buyer_uv": 125,
+      "buyer_rate": 0.03696037847427558,
+      "avg_pv": 64122.65,
+      "avg_rate": 0.10476194059197838
+    },
+    {
+      "category_id": 5395,
+      "pv_cnt": 93082,
+      "uv": 2891,
+      "buyer_uv": 118,
+      "buyer_rate": 0.04081632653061224,
+      "avg_pv": 64122.65,
+      "avg_rate": 0.10476194059197838
+    },
+    {
+      "category_id": 6000,
+      "pv_cnt": 105163,
+      "uv": 4594,
+      "buyer_uv": 258,
+      "buyer_rate": 0.05616020896821942,
+      "avg_pv": 64122.65,
+      "avg_rate": 0.10476194059197838
+    },
+    {
+      "category_id": 6054,
+      "pv_cnt": 73914,
+      "uv": 3526,
+      "buyer_uv": 245,
+      "buyer_rate": 0.06948383437322746,
+      "avg_pv": 64122.65,
+      "avg_rate": 0.10476194059197838
+    },
+    {
+      "category_id": 5503,
+      "pv_cnt": 68811,
+      "uv": 3277,
+      "buyer_uv": 230,
+      "buyer_rate": 0.07018614586512054,
+      "avg_pv": 64122.65,
+      "avg_rate": 0.10476194059197838
+    },
+    {
+      "category_id": 3381,
+      "pv_cnt": 84833,
+      "uv": 4152,
+      "buyer_uv": 346,
+      "buyer_rate": 0.08333333333333333,
+      "avg_pv": 64122.65,
+      "avg_rate": 0.10476194059197838
+    },
+    {
+      "category_id": 5689,
+      "pv_cnt": 109697,
+      "uv": 4053,
+      "buyer_uv": 361,
+      "buyer_rate": 0.08906982482112016,
+      "avg_pv": 64122.65,
+      "avg_rate": 0.10476194059197838
+    },
+    {
+      "category_id": 2825,
+      "pv_cnt": 155949,
+      "uv": 4551,
+      "buyer_uv": 413,
+      "buyer_rate": 0.0907492858712371,
+      "avg_pv": 64122.65,
+      "avg_rate": 0.10476194059197838
+    },
+    {
+      "category_id": 11552,
+      "pv_cnt": 74627,
+      "uv": 3981,
+      "buyer_uv": 374,
+      "buyer_rate": 0.09394624466214518,
+      "avg_pv": 64122.65,
+      "avg_rate": 0.10476194059197838
+    },
+    {
+      "category_id": 13230,
+      "pv_cnt": 342694,
+      "uv": 5619,
+      "buyer_uv": 564,
+      "buyer_rate": 0.1003737319807795,
+      "avg_pv": 64122.65,
+      "avg_rate": 0.10476194059197838
+    }
+  ],
+  "hours": [
+    {
+      "hour_key": 0,
+      "pv_cnt": 487341,
+      "uv": 5786,
+      "buyer_uv": 1601,
+      "buyer_rate": 0.2767023850674041
+    },
+    {
+      "hour_key": 1,
+      "pv_cnt": 252991,
+      "uv": 3780,
+      "buyer_uv": 685,
+      "buyer_rate": 0.18121693121693122
+    },
+    {
+      "hour_key": 2,
+      "pv_cnt": 139139,
+      "uv": 2532,
+      "buyer_uv": 348,
+      "buyer_rate": 0.13744075829383887
+    },
+    {
+      "hour_key": 3,
+      "pv_cnt": 93250,
+      "uv": 1937,
+      "buyer_uv": 199,
+      "buyer_rate": 0.10273618998451213
+    },
+    {
+      "hour_key": 4,
+      "pv_cnt": 75832,
+      "uv": 1765,
+      "buyer_uv": 174,
+      "buyer_rate": 0.09858356940509914
+    },
+    {
+      "hour_key": 5,
+      "pv_cnt": 83545,
+      "uv": 2030,
+      "buyer_uv": 206,
+      "buyer_rate": 0.10147783251231528
+    },
+    {
+      "hour_key": 6,
+      "pv_cnt": 150356,
+      "uv": 3564,
+      "buyer_uv": 458,
+      "buyer_rate": 0.12850729517396184
+    },
+    {
+      "hour_key": 7,
+      "pv_cnt": 272470,
+      "uv": 5722,
+      "buyer_uv": 968,
+      "buyer_rate": 0.16917161831527439
+    },
+    {
+      "hour_key": 8,
+      "pv_cnt": 374701,
+      "uv": 7108,
+      "buyer_uv": 1580,
+      "buyer_rate": 0.22228474957794034
+    },
+    {
+      "hour_key": 9,
+      "pv_cnt": 456781,
+      "uv": 7734,
+      "buyer_uv": 2213,
+      "buyer_rate": 0.2861391259374192
+    },
+    {
+      "hour_key": 10,
+      "pv_cnt": 515960,
+      "uv": 8139,
+      "buyer_uv": 2796,
+      "buyer_rate": 0.3435311463324733
+    },
+    {
+      "hour_key": 11,
+      "pv_cnt": 493679,
+      "uv": 8239,
+      "buyer_uv": 2765,
+      "buyer_rate": 0.33559898045879355
+    },
+    {
+      "hour_key": 12,
+      "pv_cnt": 500036,
+      "uv": 8314,
+      "buyer_uv": 2750,
+      "buyer_rate": 0.33076738032234787
+    },
+    {
+      "hour_key": 13,
+      "pv_cnt": 561513,
+      "uv": 8352,
+      "buyer_uv": 2889,
+      "buyer_rate": 0.3459051724137931
+    },
+    {
+      "hour_key": 14,
+      "pv_cnt": 558246,
+      "uv": 8255,
+      "buyer_uv": 2754,
+      "buyer_rate": 0.3336159903089037
+    },
+    {
+      "hour_key": 15,
+      "pv_cnt": 562238,
+      "uv": 8257,
+      "buyer_uv": 2858,
+      "buyer_rate": 0.34613055589197045
+    },
+    {
+      "hour_key": 16,
+      "pv_cnt": 541846,
+      "uv": 8320,
+      "buyer_uv": 2702,
+      "buyer_rate": 0.3247596153846154
+    },
+    {
+      "hour_key": 17,
+      "pv_cnt": 476369,
+      "uv": 8228,
+      "buyer_uv": 2346,
+      "buyer_rate": 0.28512396694214875
+    },
+    {
+      "hour_key": 18,
+      "pv_cnt": 517078,
+      "uv": 8278,
+      "buyer_uv": 2262,
+      "buyer_rate": 0.2732544092776033
+    },
+    {
+      "hour_key": 19,
+      "pv_cnt": 696035,
+      "uv": 8538,
+      "buyer_uv": 2670,
+      "buyer_rate": 0.31271960646521435
+    },
+    {
+      "hour_key": 20,
+      "pv_cnt": 885669,
+      "uv": 8780,
+      "buyer_uv": 3131,
+      "buyer_rate": 0.35660592255125284
+    },
+    {
+      "hour_key": 21,
+      "pv_cnt": 1030483,
+      "uv": 8866,
+      "buyer_uv": 3338,
+      "buyer_rate": 0.3764944732686668
+    },
+    {
+      "hour_key": 22,
+      "pv_cnt": 1027269,
+      "uv": 8599,
+      "buyer_uv": 3069,
+      "buyer_rate": 0.35690196534480756
+    },
+    {
+      "hour_key": 23,
+      "pv_cnt": 797754,
+      "uv": 7484,
+      "buyer_uv": 2266,
+      "buyer_rate": 0.3027792624265099
+    }
+  ]
+}
